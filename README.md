@@ -1,0 +1,99 @@
+# Fuzzy-Based CPU Scheduling System (AI312 – Fuzzy Systems, Mini Project 7)
+
+## تشغيل سريع (بالعربي)
+افتح تيرمينالين. **الأول (الباك إند):** ادخل مجلد `backend`، اعمل virtual environment، ثبّت المتطلبات، شغّل `python seed.py`، ثم `uvicorn app.main:app --port 8000`.
+**التاني (الفرونت إند):** ادخل `frontend`، `npm install`، ثم `npm run dev`، وافتح http://localhost:5173. الأوامر الكاملة تحت.
+
+## Purpose
+A full-stack application that schedules CPU processes with a **Mamdani fuzzy inference system** (inputs: waiting time, process importance;
+output: priority score), simulates it against **FCFS** and **conventional priority** scheduling, stores everything in **SQLite**,
+visualises it (Gantt charts, comparisons) and generates an **academic PDF/DOCX report** from the real results.
+
+## Features
+Dashboard · process CRUD + CSV import + sample data · fuzzy configuration viewer (membership charts, rules) · run simulation ·
+results with Gantt / sorting / filtering · algorithm comparison · interactive fuzzy-logic learning page · saved history, compare runs,
+CSV/JSON export, PDF/DOCX report · light/dark theme · responsive layout.
+
+## Stack
+Frontend: React 19, Vite, TypeScript, Recharts, Lucide, React Router. Backend: Python 3.11+ (tested 3.12), FastAPI, Uvicorn, Pydantic, SQLAlchemy 2, NumPy,
+ReportLab, matplotlib, python-docx. DB: SQLite. Tests: pytest + httpx.
+The fuzzy engine is a transparent NumPy Mamdani implementation (scikit-fuzzy is intentionally not used – compatibility with current NumPy).
+
+## Structure
+```
+fuzzy-cpu-scheduling/
+  backend/  app/{api,core,database,models,schemas,services}  tests/  data/  reports/  seed.py  requirements.txt
+  frontend/ src/{components,pages,services,hooks,types,styles}
+  docs/     architecture.md  fuzzy_design.md  presentation_outline.md (10 slides + 15 Q&A)
+  artifacts/ figures/ results/ report/   (real generated outputs)
+```
+
+## Prerequisites
+Python 3.11+ and Node.js 18+ (verified with Python 3.12, Node 22, npm 10).
+
+## Backend setup
+Ubuntu / Linux / macOS:
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # optional
+python seed.py                  # creates data/fuzzy_cpu.db and loads 12 SAMPLE processes
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+Windows PowerShell (same steps; not tested on Windows by the author):
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1      # if blocked: Set-ExecutionPolicy -Scope Process Bypass
+pip install -r requirements.txt
+copy .env.example .env
+python seed.py
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+Tables are also created automatically at startup (`create_all`; no migrations).
+
+## Frontend setup (second terminal)
+```bash
+cd frontend
+cp .env.example .env        # Windows: copy .env.example .env   (VITE_API_BASE_URL=http://127.0.0.1:8000/api)
+npm install
+npm run dev
+```
+
+## URLs and paths
+Frontend http://localhost:5173 · Backend http://127.0.0.1:8000 · Swagger http://127.0.0.1:8000/docs ·
+Database `backend/data/fuzzy_cpu.db` · Reports `backend/reports/` (downloaded report: `fuzzy_cpu_scheduling_report.pdf`) · Figures `artifacts/figures/`.
+
+## Typical workflow
+Processes → *Load sample dataset* (or add/import CSV: `pid,arrival,burst,importance`) → Run Simulation → Results / Comparison →
+History & Reports → enter your **student name and ID** → download PDF/DOCX. (Or set `STUDENT_NAME`/`STUDENT_ID` in `backend/.env`.)
+
+## Tests
+```bash
+cd backend && source .venv/bin/activate && python -m pytest -q      # 40 tests
+cd frontend && npm run build                                         # type-check + production build
+```
+Tests use a temporary SQLite database; your data is never touched.
+
+## Exports
+Results page → CSV / JSON. History page → CSV, JSON, PDF, DOCX. API: `GET /api/simulations/{id}/export.csv|export.json|report.pdf|report.docx`.
+
+## Troubleshooting
+* **"Backend offline" in the top bar** – start uvicorn; check `VITE_API_BASE_URL` in `frontend/.env` and restart `npm run dev` after editing it.
+* **CORS error** – the frontend origin must be in `CORS_ORIGINS` (default allows localhost/127.0.0.1:5173).
+* **Port in use** – use `--port 8001` and update `VITE_API_BASE_URL`.
+* **Reset database** – stop the backend, delete `backend/data/fuzzy_cpu.db`, run `python seed.py`.
+* **PowerShell script blocked** – `Set-ExecutionPolicy -Scope Process Bypass`.
+
+## Method notes and limitations
+Non-preemptive single CPU; fuzzy scores are recomputed at every scheduling decision (waiting = clock − arrival). Ties: earlier arrival, then ID.
+Conventional priority = round(importance), higher = higher priority. Utilization/throughput use the interval first arrival → last completion.
+Fuzzy configuration is read-only in the UI (defined in `fuzzy_engine.py`). No preemption, I/O, multi-core or context-switch modelling.
+Fuzzy scheduling is not guaranteed to beat the baselines; results depend on the workload.
+
+## UI design system
+The frontend follows a design system generated with the ui-ux-pro-max skill (saved in `design-system/fuzzysched/MASTER.md`):
+Minimalism & Swiss style, blue data colours with an amber accent, Fira Sans / Fira Code (loaded from Google Fonts; falls back to system fonts offline).
+Accessibility measures: skip link, visible focus rings, keyboard-sortable table headers with `aria-sort`, 44px touch targets on touch devices,
+`prefers-reduced-motion` support, chart series distinguished by line style and value labels (not colour alone), light/dark themes.

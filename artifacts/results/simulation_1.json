@@ -1,0 +1,906 @@
+{
+  "id": 1,
+  "name": "Sample workload (demo data)",
+  "selected_algorithm": "fuzzy",
+  "dataset_source": "current",
+  "status": "completed",
+  "created_at": "2026-10-15T22:37:47.022592",
+  "process_count": 12,
+  "metrics": {
+    "fuzzy": {
+      "avg_waiting": 35.8333,
+      "avg_turnaround": 45.5,
+      "avg_response": 35.8333,
+      "cpu_utilization": 85.2941,
+      "throughput": 0.088235,
+      "makespan": 136.0,
+      "interval_start": 0.0
+    },
+    "priority": {
+      "avg_waiting": 36.3333,
+      "avg_turnaround": 46.0,
+      "avg_response": 36.3333,
+      "cpu_utilization": 85.2941,
+      "throughput": 0.088235,
+      "makespan": 136.0,
+      "interval_start": 0.0
+    },
+    "fcfs": {
+      "avg_waiting": 38.3333,
+      "avg_turnaround": 48.0,
+      "avg_response": 38.3333,
+      "cpu_utilization": 85.2941,
+      "throughput": 0.088235,
+      "makespan": 136.0,
+      "interval_start": 0.0
+    }
+  },
+  "config": {
+    "inference": "Mamdani",
+    "and_operator": "min",
+    "implication": "min (clipping)",
+    "aggregation": "max",
+    "defuzzification": "centroid",
+    "resolution": 0.5,
+    "conventional_priority": "round(importance) -> 0..10; higher = higher priority",
+    "utilization_interval": "first arrival -> last completion"
+  },
+  "dataset": [
+    {
+      "pid": "P1",
+      "arrival": 0.0,
+      "burst": 12.0,
+      "importance": 3.0
+    },
+    {
+      "pid": "P2",
+      "arrival": 2.0,
+      "burst": 8.0,
+      "importance": 9.0
+    },
+    {
+      "pid": "P3",
+      "arrival": 3.0,
+      "burst": 15.0,
+      "importance": 5.0
+    },
+    {
+      "pid": "P4",
+      "arrival": 4.0,
+      "burst": 10.0,
+      "importance": 1.0
+    },
+    {
+      "pid": "P5",
+      "arrival": 5.0,
+      "burst": 6.0,
+      "importance": 7.0
+    },
+    {
+      "pid": "P6",
+      "arrival": 6.0,
+      "burst": 14.0,
+      "importance": 10.0
+    },
+    {
+      "pid": "P7",
+      "arrival": 8.0,
+      "burst": 9.0,
+      "importance": 2.0
+    },
+    {
+      "pid": "P8",
+      "arrival": 10.0,
+      "burst": 11.0,
+      "importance": 6.0
+    },
+    {
+      "pid": "P9",
+      "arrival": 12.0,
+      "burst": 7.0,
+      "importance": 8.0
+    },
+    {
+      "pid": "P10",
+      "arrival": 14.0,
+      "burst": 13.0,
+      "importance": 4.0
+    },
+    {
+      "pid": "P11",
+      "arrival": 60.0,
+      "burst": 5.0,
+      "importance": 9.0
+    },
+    {
+      "pid": "P12",
+      "arrival": 130.0,
+      "burst": 6.0,
+      "importance": 5.0
+    }
+  ],
+  "timelines": {
+    "fuzzy": [
+      {
+        "type": "run",
+        "pid": "P1",
+        "start": 0.0,
+        "end": 12.0
+      },
+      {
+        "type": "run",
+        "pid": "P2",
+        "start": 12.0,
+        "end": 20.0
+      },
+      {
+        "type": "run",
+        "pid": "P6",
+        "start": 20.0,
+        "end": 34.0
+      },
+      {
+        "type": "run",
+        "pid": "P5",
+        "start": 34.0,
+        "end": 40.0
+      },
+      {
+        "type": "run",
+        "pid": "P9",
+        "start": 40.0,
+        "end": 47.0
+      },
+      {
+        "type": "run",
+        "pid": "P8",
+        "start": 47.0,
+        "end": 58.0
+      },
+      {
+        "type": "run",
+        "pid": "P3",
+        "start": 58.0,
+        "end": 73.0
+      },
+      {
+        "type": "run",
+        "pid": "P11",
+        "start": 73.0,
+        "end": 78.0
+      },
+      {
+        "type": "run",
+        "pid": "P10",
+        "start": 78.0,
+        "end": 91.0
+      },
+      {
+        "type": "run",
+        "pid": "P4",
+        "start": 91.0,
+        "end": 101.0
+      },
+      {
+        "type": "run",
+        "pid": "P7",
+        "start": 101.0,
+        "end": 110.0
+      },
+      {
+        "type": "idle",
+        "pid": null,
+        "start": 110.0,
+        "end": 130.0
+      },
+      {
+        "type": "run",
+        "pid": "P12",
+        "start": 130.0,
+        "end": 136.0
+      }
+    ],
+    "priority": [
+      {
+        "type": "run",
+        "pid": "P1",
+        "start": 0.0,
+        "end": 12.0
+      },
+      {
+        "type": "run",
+        "pid": "P6",
+        "start": 12.0,
+        "end": 26.0
+      },
+      {
+        "type": "run",
+        "pid": "P2",
+        "start": 26.0,
+        "end": 34.0
+      },
+      {
+        "type": "run",
+        "pid": "P9",
+        "start": 34.0,
+        "end": 41.0
+      },
+      {
+        "type": "run",
+        "pid": "P5",
+        "start": 41.0,
+        "end": 47.0
+      },
+      {
+        "type": "run",
+        "pid": "P8",
+        "start": 47.0,
+        "end": 58.0
+      },
+      {
+        "type": "run",
+        "pid": "P3",
+        "start": 58.0,
+        "end": 73.0
+      },
+      {
+        "type": "run",
+        "pid": "P11",
+        "start": 73.0,
+        "end": 78.0
+      },
+      {
+        "type": "run",
+        "pid": "P10",
+        "start": 78.0,
+        "end": 91.0
+      },
+      {
+        "type": "run",
+        "pid": "P7",
+        "start": 91.0,
+        "end": 100.0
+      },
+      {
+        "type": "run",
+        "pid": "P4",
+        "start": 100.0,
+        "end": 110.0
+      },
+      {
+        "type": "idle",
+        "pid": null,
+        "start": 110.0,
+        "end": 130.0
+      },
+      {
+        "type": "run",
+        "pid": "P12",
+        "start": 130.0,
+        "end": 136.0
+      }
+    ],
+    "fcfs": [
+      {
+        "type": "run",
+        "pid": "P1",
+        "start": 0.0,
+        "end": 12.0
+      },
+      {
+        "type": "run",
+        "pid": "P2",
+        "start": 12.0,
+        "end": 20.0
+      },
+      {
+        "type": "run",
+        "pid": "P3",
+        "start": 20.0,
+        "end": 35.0
+      },
+      {
+        "type": "run",
+        "pid": "P4",
+        "start": 35.0,
+        "end": 45.0
+      },
+      {
+        "type": "run",
+        "pid": "P5",
+        "start": 45.0,
+        "end": 51.0
+      },
+      {
+        "type": "run",
+        "pid": "P6",
+        "start": 51.0,
+        "end": 65.0
+      },
+      {
+        "type": "run",
+        "pid": "P7",
+        "start": 65.0,
+        "end": 74.0
+      },
+      {
+        "type": "run",
+        "pid": "P8",
+        "start": 74.0,
+        "end": 85.0
+      },
+      {
+        "type": "run",
+        "pid": "P9",
+        "start": 85.0,
+        "end": 92.0
+      },
+      {
+        "type": "run",
+        "pid": "P10",
+        "start": 92.0,
+        "end": 105.0
+      },
+      {
+        "type": "run",
+        "pid": "P11",
+        "start": 105.0,
+        "end": 110.0
+      },
+      {
+        "type": "idle",
+        "pid": null,
+        "start": 110.0,
+        "end": 130.0
+      },
+      {
+        "type": "run",
+        "pid": "P12",
+        "start": 130.0,
+        "end": 136.0
+      }
+    ]
+  },
+  "results": [
+    {
+      "algorithm": "fuzzy",
+      "pid": "P1",
+      "exec_order": 1,
+      "arrival": 0.0,
+      "burst": 12.0,
+      "importance": 3.0,
+      "decision_waiting": 0.0,
+      "priority_score": 16.9194,
+      "start": 0.0,
+      "completion": 12.0,
+      "waiting": 0.0,
+      "turnaround": 12.0,
+      "response": 0.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P2",
+      "exec_order": 2,
+      "arrival": 2.0,
+      "burst": 8.0,
+      "importance": 9.0,
+      "decision_waiting": 10.0,
+      "priority_score": 50.0,
+      "start": 12.0,
+      "completion": 20.0,
+      "waiting": 10.0,
+      "turnaround": 18.0,
+      "response": 10.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P6",
+      "exec_order": 3,
+      "arrival": 6.0,
+      "burst": 14.0,
+      "importance": 10.0,
+      "decision_waiting": 14.0,
+      "priority_score": 50.0,
+      "start": 20.0,
+      "completion": 34.0,
+      "waiting": 14.0,
+      "turnaround": 28.0,
+      "response": 14.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P5",
+      "exec_order": 4,
+      "arrival": 5.0,
+      "burst": 6.0,
+      "importance": 7.0,
+      "decision_waiting": 29.0,
+      "priority_score": 52.1075,
+      "start": 34.0,
+      "completion": 40.0,
+      "waiting": 29.0,
+      "turnaround": 35.0,
+      "response": 29.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P9",
+      "exec_order": 5,
+      "arrival": 12.0,
+      "burst": 7.0,
+      "importance": 8.0,
+      "decision_waiting": 28.0,
+      "priority_score": 57.3155,
+      "start": 40.0,
+      "completion": 47.0,
+      "waiting": 28.0,
+      "turnaround": 35.0,
+      "response": 28.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P8",
+      "exec_order": 6,
+      "arrival": 10.0,
+      "burst": 11.0,
+      "importance": 6.0,
+      "decision_waiting": 37.0,
+      "priority_score": 54.2931,
+      "start": 47.0,
+      "completion": 58.0,
+      "waiting": 37.0,
+      "turnaround": 48.0,
+      "response": 37.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P3",
+      "exec_order": 7,
+      "arrival": 3.0,
+      "burst": 15.0,
+      "importance": 5.0,
+      "decision_waiting": 55.0,
+      "priority_score": 50.0,
+      "start": 58.0,
+      "completion": 73.0,
+      "waiting": 55.0,
+      "turnaround": 70.0,
+      "response": 55.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P11",
+      "exec_order": 8,
+      "arrival": 60.0,
+      "burst": 5.0,
+      "importance": 9.0,
+      "decision_waiting": 13.0,
+      "priority_score": 50.0,
+      "start": 73.0,
+      "completion": 78.0,
+      "waiting": 13.0,
+      "turnaround": 18.0,
+      "response": 13.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P10",
+      "exec_order": 9,
+      "arrival": 14.0,
+      "burst": 13.0,
+      "importance": 4.0,
+      "decision_waiting": 64.0,
+      "priority_score": 46.5933,
+      "start": 78.0,
+      "completion": 91.0,
+      "waiting": 64.0,
+      "turnaround": 77.0,
+      "response": 64.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P4",
+      "exec_order": 10,
+      "arrival": 4.0,
+      "burst": 10.0,
+      "importance": 1.0,
+      "decision_waiting": 87.0,
+      "priority_score": 50.0,
+      "start": 91.0,
+      "completion": 101.0,
+      "waiting": 87.0,
+      "turnaround": 97.0,
+      "response": 87.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P7",
+      "exec_order": 11,
+      "arrival": 8.0,
+      "burst": 9.0,
+      "importance": 2.0,
+      "decision_waiting": 93.0,
+      "priority_score": 50.0,
+      "start": 101.0,
+      "completion": 110.0,
+      "waiting": 93.0,
+      "turnaround": 102.0,
+      "response": 93.0
+    },
+    {
+      "algorithm": "fuzzy",
+      "pid": "P12",
+      "exec_order": 12,
+      "arrival": 130.0,
+      "burst": 6.0,
+      "importance": 5.0,
+      "decision_waiting": 0.0,
+      "priority_score": 30.0,
+      "start": 130.0,
+      "completion": 136.0,
+      "waiting": 0.0,
+      "turnaround": 6.0,
+      "response": 0.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P1",
+      "exec_order": 1,
+      "arrival": 0.0,
+      "burst": 12.0,
+      "importance": 3.0,
+      "decision_waiting": 0.0,
+      "priority_score": 3.0,
+      "start": 0.0,
+      "completion": 12.0,
+      "waiting": 0.0,
+      "turnaround": 12.0,
+      "response": 0.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P6",
+      "exec_order": 2,
+      "arrival": 6.0,
+      "burst": 14.0,
+      "importance": 10.0,
+      "decision_waiting": 6.0,
+      "priority_score": 10.0,
+      "start": 12.0,
+      "completion": 26.0,
+      "waiting": 6.0,
+      "turnaround": 20.0,
+      "response": 6.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P2",
+      "exec_order": 3,
+      "arrival": 2.0,
+      "burst": 8.0,
+      "importance": 9.0,
+      "decision_waiting": 24.0,
+      "priority_score": 9.0,
+      "start": 26.0,
+      "completion": 34.0,
+      "waiting": 24.0,
+      "turnaround": 32.0,
+      "response": 24.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P9",
+      "exec_order": 4,
+      "arrival": 12.0,
+      "burst": 7.0,
+      "importance": 8.0,
+      "decision_waiting": 22.0,
+      "priority_score": 8.0,
+      "start": 34.0,
+      "completion": 41.0,
+      "waiting": 22.0,
+      "turnaround": 29.0,
+      "response": 22.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P5",
+      "exec_order": 5,
+      "arrival": 5.0,
+      "burst": 6.0,
+      "importance": 7.0,
+      "decision_waiting": 36.0,
+      "priority_score": 7.0,
+      "start": 41.0,
+      "completion": 47.0,
+      "waiting": 36.0,
+      "turnaround": 42.0,
+      "response": 36.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P8",
+      "exec_order": 6,
+      "arrival": 10.0,
+      "burst": 11.0,
+      "importance": 6.0,
+      "decision_waiting": 37.0,
+      "priority_score": 6.0,
+      "start": 47.0,
+      "completion": 58.0,
+      "waiting": 37.0,
+      "turnaround": 48.0,
+      "response": 37.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P3",
+      "exec_order": 7,
+      "arrival": 3.0,
+      "burst": 15.0,
+      "importance": 5.0,
+      "decision_waiting": 55.0,
+      "priority_score": 5.0,
+      "start": 58.0,
+      "completion": 73.0,
+      "waiting": 55.0,
+      "turnaround": 70.0,
+      "response": 55.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P11",
+      "exec_order": 8,
+      "arrival": 60.0,
+      "burst": 5.0,
+      "importance": 9.0,
+      "decision_waiting": 13.0,
+      "priority_score": 9.0,
+      "start": 73.0,
+      "completion": 78.0,
+      "waiting": 13.0,
+      "turnaround": 18.0,
+      "response": 13.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P10",
+      "exec_order": 9,
+      "arrival": 14.0,
+      "burst": 13.0,
+      "importance": 4.0,
+      "decision_waiting": 64.0,
+      "priority_score": 4.0,
+      "start": 78.0,
+      "completion": 91.0,
+      "waiting": 64.0,
+      "turnaround": 77.0,
+      "response": 64.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P7",
+      "exec_order": 10,
+      "arrival": 8.0,
+      "burst": 9.0,
+      "importance": 2.0,
+      "decision_waiting": 83.0,
+      "priority_score": 2.0,
+      "start": 91.0,
+      "completion": 100.0,
+      "waiting": 83.0,
+      "turnaround": 92.0,
+      "response": 83.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P4",
+      "exec_order": 11,
+      "arrival": 4.0,
+      "burst": 10.0,
+      "importance": 1.0,
+      "decision_waiting": 96.0,
+      "priority_score": 1.0,
+      "start": 100.0,
+      "completion": 110.0,
+      "waiting": 96.0,
+      "turnaround": 106.0,
+      "response": 96.0
+    },
+    {
+      "algorithm": "priority",
+      "pid": "P12",
+      "exec_order": 12,
+      "arrival": 130.0,
+      "burst": 6.0,
+      "importance": 5.0,
+      "decision_waiting": 0.0,
+      "priority_score": 5.0,
+      "start": 130.0,
+      "completion": 136.0,
+      "waiting": 0.0,
+      "turnaround": 6.0,
+      "response": 0.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P1",
+      "exec_order": 1,
+      "arrival": 0.0,
+      "burst": 12.0,
+      "importance": 3.0,
+      "decision_waiting": 0.0,
+      "priority_score": 0.0,
+      "start": 0.0,
+      "completion": 12.0,
+      "waiting": 0.0,
+      "turnaround": 12.0,
+      "response": 0.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P2",
+      "exec_order": 2,
+      "arrival": 2.0,
+      "burst": 8.0,
+      "importance": 9.0,
+      "decision_waiting": 10.0,
+      "priority_score": 0.0,
+      "start": 12.0,
+      "completion": 20.0,
+      "waiting": 10.0,
+      "turnaround": 18.0,
+      "response": 10.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P3",
+      "exec_order": 3,
+      "arrival": 3.0,
+      "burst": 15.0,
+      "importance": 5.0,
+      "decision_waiting": 17.0,
+      "priority_score": 0.0,
+      "start": 20.0,
+      "completion": 35.0,
+      "waiting": 17.0,
+      "turnaround": 32.0,
+      "response": 17.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P4",
+      "exec_order": 4,
+      "arrival": 4.0,
+      "burst": 10.0,
+      "importance": 1.0,
+      "decision_waiting": 31.0,
+      "priority_score": 0.0,
+      "start": 35.0,
+      "completion": 45.0,
+      "waiting": 31.0,
+      "turnaround": 41.0,
+      "response": 31.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P5",
+      "exec_order": 5,
+      "arrival": 5.0,
+      "burst": 6.0,
+      "importance": 7.0,
+      "decision_waiting": 40.0,
+      "priority_score": 0.0,
+      "start": 45.0,
+      "completion": 51.0,
+      "waiting": 40.0,
+      "turnaround": 46.0,
+      "response": 40.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P6",
+      "exec_order": 6,
+      "arrival": 6.0,
+      "burst": 14.0,
+      "importance": 10.0,
+      "decision_waiting": 45.0,
+      "priority_score": 0.0,
+      "start": 51.0,
+      "completion": 65.0,
+      "waiting": 45.0,
+      "turnaround": 59.0,
+      "response": 45.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P7",
+      "exec_order": 7,
+      "arrival": 8.0,
+      "burst": 9.0,
+      "importance": 2.0,
+      "decision_waiting": 57.0,
+      "priority_score": 0.0,
+      "start": 65.0,
+      "completion": 74.0,
+      "waiting": 57.0,
+      "turnaround": 66.0,
+      "response": 57.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P8",
+      "exec_order": 8,
+      "arrival": 10.0,
+      "burst": 11.0,
+      "importance": 6.0,
+      "decision_waiting": 64.0,
+      "priority_score": 0.0,
+      "start": 74.0,
+      "completion": 85.0,
+      "waiting": 64.0,
+      "turnaround": 75.0,
+      "response": 64.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P9",
+      "exec_order": 9,
+      "arrival": 12.0,
+      "burst": 7.0,
+      "importance": 8.0,
+      "decision_waiting": 73.0,
+      "priority_score": 0.0,
+      "start": 85.0,
+      "completion": 92.0,
+      "waiting": 73.0,
+      "turnaround": 80.0,
+      "response": 73.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P10",
+      "exec_order": 10,
+      "arrival": 14.0,
+      "burst": 13.0,
+      "importance": 4.0,
+      "decision_waiting": 78.0,
+      "priority_score": 0.0,
+      "start": 92.0,
+      "completion": 105.0,
+      "waiting": 78.0,
+      "turnaround": 91.0,
+      "response": 78.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P11",
+      "exec_order": 11,
+      "arrival": 60.0,
+      "burst": 5.0,
+      "importance": 9.0,
+      "decision_waiting": 45.0,
+      "priority_score": 0.0,
+      "start": 105.0,
+      "completion": 110.0,
+      "waiting": 45.0,
+      "turnaround": 50.0,
+      "response": 45.0
+    },
+    {
+      "algorithm": "fcfs",
+      "pid": "P12",
+      "exec_order": 12,
+      "arrival": 130.0,
+      "burst": 6.0,
+      "importance": 5.0,
+      "decision_waiting": 0.0,
+      "priority_score": 0.0,
+      "start": 130.0,
+      "completion": 136.0,
+      "waiting": 0.0,
+      "turnaround": 6.0,
+      "response": 0.0
+    }
+  ]
+}

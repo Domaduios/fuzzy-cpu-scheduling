@@ -1,0 +1,16 @@
+export type Algo = 'fuzzy' | 'priority' | 'fcfs'
+export const ALGO_LABEL: Record<Algo, string> = { fuzzy: 'Fuzzy-Based Priority', priority: 'Conventional Priority', fcfs: 'FCFS' }
+export interface ProcessIn { pid: string; arrival: number; burst: number; importance: number }
+export interface ProcessRow extends ProcessIn { id: number; is_sample: boolean; created_at: string }
+export interface Metrics { avg_waiting: number; avg_turnaround: number; avg_response: number; cpu_utilization: number; throughput: number; makespan: number; interval_start: number }
+export interface Segment { type: 'run' | 'idle'; pid: string | null; start: number; end: number }
+export interface ResultRow { algorithm: Algo; pid: string; exec_order: number; arrival: number; burst: number; importance: number; decision_waiting: number; priority_score: number; start: number; completion: number; waiting: number; turnaround: number; response: number }
+export interface RunSummary { id: number; name: string; selected_algorithm: Algo; dataset_source: string; status: string; created_at: string; process_count: number; metrics: Record<Algo, Metrics> }
+export interface RunDetail extends RunSummary { config: Record<string, unknown>; dataset: ProcessIn[]; timelines: Record<Algo, Segment[]>; results: ResultRow[] }
+export interface ResultsResp { id: number; algorithm: Algo; label: string; metrics: Metrics; timeline: Segment[]; results: ResultRow[] }
+export interface CompareResp { id: number; name: string; metrics: Record<Algo, Metrics>; timelines: Record<Algo, Segment[]> }
+export interface FuzzyVar { name: string; range: number[]; sets: Record<string, number[]>; types: Record<string, string>; curve: Record<string, number>[] }
+export interface Rule { id: number; waiting: string; importance: string; priority: string; text: string }
+export interface FuzzyConfig { settings: Record<string, string | number>; editable: boolean; note: string; membership_functions: { waiting: FuzzyVar; importance: FuzzyVar; priority: FuzzyVar }; rules: Rule[] }
+export interface Dashboard { total_processes: number; simulations: number; avg_waiting: number | null; avg_turnaround: number | null; avg_response: number | null; latest: RunSummary | null; recent: { id: number; name: string; algorithm: Algo; avg_waiting: number; avg_turnaround: number; avg_response: number }[] }
+export interface InferResp { score: number; waiting_memberships: Record<string, number>; importance_memberships: Record<string, number>; rule_strengths: { waiting: string; importance: string; priority: string; strength: number }[]; aggregated: { x: number; mu: number }[] }
