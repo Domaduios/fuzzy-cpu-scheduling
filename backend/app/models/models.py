@@ -55,3 +55,24 @@ class SimulationResultRow(Base):
     turnaround: Mapped[float] = mapped_column(Float)
     response: Mapped[float] = mapped_column(Float)
     run: Mapped[SimulationRun] = relationship(back_populates="results")
+
+
+class OptimizationRun(Base):
+    __tablename__ = "optimization_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    dataset_source: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), default="completed")
+    config: Mapped[dict] = mapped_column(JSON)
+    dataset: Mapped[list] = mapped_column(JSON)
+    best_chromosome: Mapped[list] = mapped_column(JSON)
+    decoded_order: Mapped[list] = mapped_column(JSON)
+    best_fitness: Mapped[float] = mapped_column(Float)
+    best_objective: Mapped[float] = mapped_column(Float)
+    ga_metrics: Mapped[dict] = mapped_column(JSON)
+    ga_timeline: Mapped[list] = mapped_column(JSON)
+    ga_results: Mapped[list] = mapped_column(JSON)
+    history: Mapped[list] = mapped_column(JSON)
+    comparison_metrics: Mapped[dict] = mapped_column(JSON)
+    comparison_timelines: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

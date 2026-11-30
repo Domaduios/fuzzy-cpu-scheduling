@@ -53,8 +53,27 @@ def _pick(algorithm: str, ready: list[Proc], clock: float):
 
 
 def simulate(procs: list[Proc], algorithm: str) -> dict:
+    if algorithm not in ALGORITHMS:
+        raise ValueError(f"Unknown algorithm: {algorithm}")
+    return _simulate_with_picker(procs, algorithm, lambda ready, clock: _pick(algorithm, ready, clock))
+
+
+def simulate_order(procs: list[Proc], order_pids: list[str], algorithm: str = "ga") -> dict:
+    """Simulate non-preemptive single-CPU execution using a permutation of PIDs as priority order."""
+    rank = {pid: idx for idx, pid in enumerate(order_pids)}
+    if len(rank) != len(procs) or any(p.pid not in rank for p in procs):
+        raise ValueError("order_pids must be a valid permutation of all process PIDs")
+
+    def pick_by_order(ready: list[Proc], _clock: float):
+        sc = {p.pid: float(len(procs) - rank[p.pid]) for p in ready}
+        sel = min(ready, key=lambda p: (rank[p.pid], p.arrival, p.pid))
+        return sel, sc
+
+    return _simulate_with_picker(procs, algorithm, pick_by_order)
+
+
+def _simulate_with_picker(procs: list[Proc], algorithm: str, picker) -> dict:
     _validate(procs)
-    if algorithm not in ALGORITHMS: raise ValueError(f"Unknown algorithm: {algorithm}")
     pending = sorted(procs, key=lambda p: (p.arrival, p.pid))
     results: list[ProcResult] = []; timeline: list[dict] = []; decisions: list[dict] = []
     clock = pending[0].arrival if pending else 0.0
@@ -65,7 +84,7 @@ def simulate(procs: list[Proc], algorithm: str) -> dict:
             nxt = min(p.arrival for p in pending)
             timeline.append({"type": "idle", "pid": None, "start": clock, "end": nxt})
             clock = nxt; continue
-        sel, sc = _pick(algorithm, ready, clock)
+        sel, sc = picker(ready, clock)
         decisions.append({"time": clock, "selected": sel.pid,
                           "scores": {p.pid: round(sc[p.pid], 4) for p in ready}})
         start, end = clock, clock + sel.burst

@@ -14,3 +14,71 @@ export interface Rule { id: number; waiting: string; importance: string; priorit
 export interface FuzzyConfig { settings: Record<string, string | number>; editable: boolean; note: string; membership_functions: { waiting: FuzzyVar; importance: FuzzyVar; priority: FuzzyVar }; rules: Rule[] }
 export interface Dashboard { total_processes: number; simulations: number; avg_waiting: number | null; avg_turnaround: number | null; avg_response: number | null; latest: RunSummary | null; recent: { id: number; name: string; algorithm: Algo; avg_waiting: number; avg_turnaround: number; avg_response: number }[] }
 export interface InferResp { score: number; waiting_memberships: Record<string, number>; importance_memberships: Record<string, number>; rule_strengths: { waiting: string; importance: string; priority: string; strength: number }[]; aggregated: { x: number; mu: number }[] }
+
+export type ComparisonAlgo = Algo | 'ga'
+export type SelectionMethod = 'tournament' | 'roulette'
+export type GAObjective = 'avg_waiting' | 'avg_turnaround' | 'makespan'
+
+export interface GAOptimizeRequest {
+  dataset: 'current' | 'sample'
+  name?: string | null
+  population_size: number
+  generations: number
+  crossover_prob: number
+  mutation_prob: number
+  elitism_count: number
+  selection_method: SelectionMethod
+  tournament_size: number
+  objective: GAObjective
+  seed: number
+}
+
+export interface GAGenerationPoint {
+  generation: number
+  best_fitness: number
+  mean_fitness: number
+  worst_fitness: number
+  best_objective: number
+  diversity: number
+  best_chromosome: string[]
+}
+
+export interface GAResultRow {
+  algorithm: 'ga'
+  pid: string
+  exec_order: number
+  arrival: number
+  burst: number
+  importance: number
+  decision_waiting: number
+  priority_score: number
+  start: number
+  completion: number
+  waiting: number
+  turnaround: number
+  response: number
+}
+
+export interface GAOptimizationSummary {
+  id: number
+  name: string
+  dataset_source: string
+  status: string
+  created_at: string
+  process_count: number
+  config: Record<string, unknown>
+  best_fitness: number
+  best_objective: number
+  best_chromosome: string[]
+  decoded_order: string[]
+  ga_metrics: Metrics
+}
+
+export interface GAOptimizationDetail extends GAOptimizationSummary {
+  dataset: ProcessIn[]
+  ga_timeline: Segment[]
+  ga_results: GAResultRow[]
+  history: GAGenerationPoint[]
+  comparison_metrics: Record<ComparisonAlgo, Metrics>
+  comparison_timelines: Record<ComparisonAlgo, Segment[]>
+}

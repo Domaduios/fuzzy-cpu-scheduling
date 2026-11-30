@@ -9,11 +9,22 @@ from sqlalchemy.orm import Session
 from pydantic import ValidationError
 from app.core.config import settings
 from app.database.db import get_db
-from app.models.models import ProcessModel, SimulationRun
-from app.schemas.schemas import ProcessIn, ProcessOut, RunRequest, InferRequest
+from app.models.models import OptimizationRun, ProcessModel, SimulationRun
+from app.schemas.schemas import GAOptimizeRequest, ProcessIn, ProcessOut, RunRequest, InferRequest
 from app.services import fuzzy_engine as fe
 from app.services.data import SAMPLE_PROCESSES
-from app.services.evaluation import run_and_store, run_detail, run_summary, result_dict, fuzzy_settings, LABELS
+from app.services.evaluation import (
+    LABELS,
+    fuzzy_settings,
+    ga_run_detail,
+    ga_run_summary,
+    result_dict,
+    run_and_store,
+    run_detail,
+    run_ga_and_store,
+    run_summary,
+)
+from app.services.ga.engine import GAConfig
 
 log = logging.getLogger("api")
 router = APIRouter(prefix="/api")
@@ -274,3 +285,48 @@ def dashboard(db: Session = Depends(get_db)):
             "recent": [{"id": r.id, "name": r.name, "algorithm": r.selected_algorithm,
                         "avg_waiting": sel(r)["avg_waiting"], "avg_turnaround": sel(r)["avg_turnaround"],
                         "avg_response": sel(r)["avg_response"]} for r in reversed(runs[:8])]}
+
+
+# ---------------- genetic algorithm optimization ----------------
+def _get_ga_run(db: Session, oid: int) -> OptimizationRun:
+    opt = db.get(OptimizationRun, oid)
+    if not opt:
+        raise HTTPException(404, f"GA optimization run {oid} not found")
+    return opt
+
+
+@router.post("/optimization/ga/run", status_code=201)
+def run_ga_optimization(body: GAOptimizeRequest, db: Session = Depends(get_db)):
+    cfg = GAConfig(
+        population_size=body.population_size,
+        generations=body.generations,
+        crossover_prob=body.crossover_prob,
+        mutation_prob=body.mutation_prob,
+        elitism_count=body.elitism_count,
+        selection_method=body.selection_method,
+        tournament_size=body.tournament_size,
+        objective=body.objective,
+        seed=body.seed,
+    )
+    try:
+        opt = run_ga_and_store(db, body.dataset, body.name, cfg)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return ga_run_detail(opt)
+
+
+@router.get("/optimization/ga/runs")
+def list_ga_optimizations(db: Session = Depends(get_db)):
+    rows = db.query(OptimizationRun).order_by(OptimizationRun.id.desc()).all()
+    return [ga_run_summary(r) for r in rows]
+
+
+@router.get("/optimization/ga/runs/{oid}")
+def get_ga_optimization(oid: int, db: Session = Depends(get_db)):
+    return ga_run_detail(_get_ga_run(db, oid))
+
+
+@router.delete("/optimization/ga/runs/{oid}", status_code=204)
+def delete_ga_optimization(oid: int, db: Session = Depends(get_db)):
+    db.delete(_get_ga_run(db, oid))
+    db.commit()

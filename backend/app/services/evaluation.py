@@ -1,8 +1,9 @@
 """Runs all algorithms on one dataset and persists the outcome."""
 from dataclasses import asdict
 from sqlalchemy.orm import Session
-from app.models.models import ProcessModel, SimulationRun, SimulationResultRow
+from app.models.models import OptimizationRun, ProcessModel, SimulationRun, SimulationResultRow
 from app.services import fuzzy_engine as fe
+from app.services.ga.engine import GAConfig, run_ga
 from app.services.scheduler import ALGORITHMS, Proc, simulate
 from app.services.data import SAMPLE_PROCESSES
 
@@ -58,4 +59,61 @@ def run_detail(run: SimulationRun) -> dict:
     d = run_summary(run)
     d.update(config=run.config, dataset=run.dataset, timelines=run.timelines,
              results=[result_dict(r) for r in run.results])
+    return d
+
+
+def run_ga_and_store(db: Session, source: str, name: str | None, cfg: GAConfig) -> OptimizationRun:
+    procs = dataset_for(db, source)
+    if not procs:
+        raise ValueError("The dataset is empty. Add processes or load the sample dataset first.")
+    res = run_ga(procs, cfg)
+    opt = OptimizationRun(
+        name=name or f"GA Optimization (seed={cfg.seed})",
+        dataset_source=source,
+        config=res["config"],
+        dataset=[asdict(p) for p in procs],
+        best_chromosome=res["best_chromosome"],
+        decoded_order=res["decoded_order"],
+        best_fitness=res["best_fitness"],
+        best_objective=res["best_objective"],
+        ga_metrics=res["ga_metrics"],
+        ga_timeline=res["ga_timeline"],
+        ga_results=res["ga_results"],
+        history=res["history"],
+        comparison_metrics=res["comparison_metrics"],
+        comparison_timelines=res["comparison_timelines"],
+    )
+    db.add(opt)
+    db.commit()
+    db.refresh(opt)
+    return opt
+
+
+def ga_run_summary(opt: OptimizationRun) -> dict:
+    return {
+        "id": opt.id,
+        "name": opt.name,
+        "dataset_source": opt.dataset_source,
+        "status": opt.status,
+        "created_at": opt.created_at.isoformat(),
+        "process_count": len(opt.dataset),
+        "config": opt.config,
+        "best_fitness": opt.best_fitness,
+        "best_objective": opt.best_objective,
+        "best_chromosome": opt.best_chromosome,
+        "decoded_order": opt.decoded_order,
+        "ga_metrics": opt.ga_metrics,
+    }
+
+
+def ga_run_detail(opt: OptimizationRun) -> dict:
+    d = ga_run_summary(opt)
+    d.update(
+        dataset=opt.dataset,
+        ga_timeline=opt.ga_timeline,
+        ga_results=opt.ga_results,
+        history=opt.history,
+        comparison_metrics=opt.comparison_metrics,
+        comparison_timelines=opt.comparison_timelines,
+    )
     return d

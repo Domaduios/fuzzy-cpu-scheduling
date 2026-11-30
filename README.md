@@ -11,6 +11,7 @@ visualises it (Gantt charts, comparisons) and generates an **academic PDF/DOCX r
 
 ## Features
 Dashboard · process CRUD + CSV import + sample data · fuzzy configuration viewer (membership charts, rules) · run simulation ·
+**Genetic Algorithm (GA) Optimization** (permutation encoding, Order Crossover OX1, Swap Mutation, Elitism, convergence & diversity charts, 4-way comparison) ·
 results with Gantt / sorting / filtering · algorithm comparison · interactive fuzzy-logic learning page · saved history, compare runs,
 CSV/JSON export, PDF/DOCX report · light/dark theme · responsive layout.
 
@@ -24,7 +25,7 @@ The fuzzy engine is a transparent NumPy Mamdani implementation (scikit-fuzzy is 
 fuzzy-cpu-scheduling/
   backend/  app/{api,core,database,models,schemas,services}  tests/  data/  reports/  seed.py  requirements.txt
   frontend/ src/{components,pages,services,hooks,types,styles}
-  docs/     architecture.md  fuzzy_design.md  presentation_outline.md (10 slides + 15 Q&A)
+  docs/     architecture.md  fuzzy_design.md  ga_optimization.md  presentation_outline.md (10 slides + 15 Q&A)
   artifacts/ figures/ results/ report/   (real generated outputs)
 ```
 
@@ -71,7 +72,7 @@ History & Reports → enter your **student name and ID** → download PDF/DOCX. 
 
 ## Tests
 ```bash
-cd backend && source .venv/bin/activate && python -m pytest -q      # 40 tests
+cd backend && source .venv/bin/activate && python -m pytest -q      # 50 tests
 cd frontend && npm run build                                         # type-check + production build
 ```
 Tests use a temporary SQLite database; your data is never touched.
