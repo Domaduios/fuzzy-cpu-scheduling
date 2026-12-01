@@ -15,9 +15,67 @@ export interface FuzzyConfig { settings: Record<string, string | number>; editab
 export interface Dashboard { total_processes: number; simulations: number; avg_waiting: number | null; avg_turnaround: number | null; avg_response: number | null; latest: RunSummary | null; recent: { id: number; name: string; algorithm: Algo; avg_waiting: number; avg_turnaround: number; avg_response: number }[] }
 export interface InferResp { score: number; waiting_memberships: Record<string, number>; importance_memberships: Record<string, number>; rule_strengths: { waiting: string; importance: string; priority: string; strength: number }[]; aggregated: { x: number; mu: number }[] }
 
-export type ComparisonAlgo = Algo | 'ga'
+export type ComparisonAlgo = Algo | 'ga' | 'pso' | 'aco'
+export type OptAlgo = 'ga' | 'pso' | 'aco'
 export type SelectionMethod = 'tournament' | 'roulette'
 export type GAObjective = 'avg_waiting' | 'avg_turnaround' | 'makespan'
+
+export interface PSOOptimizeRequest {
+  dataset: 'current' | 'sample'
+  name?: string | null
+  swarm_size: number
+  iterations: number
+  inertia: number
+  cognitive: number
+  social: number
+  v_max: number
+  objective: GAObjective
+  seed: number
+}
+
+export interface ACOOptimizeRequest {
+  dataset: 'current' | 'sample'
+  name?: string | null
+  num_ants: number
+  iterations: number
+  alpha: number
+  beta: number
+  evaporation_rate: number
+  deposit_strength: number
+  objective: GAObjective
+  seed: number
+}
+
+export interface OptimizationCompareRequest {
+  dataset: 'current' | 'sample'
+  objective: GAObjective
+  population_size: number
+  iterations: number
+  seed: number
+}
+
+export interface OptimizerCompareEntry {
+  best_fitness: number
+  best_objective: number
+  runtime_ms: number
+  decoded_order: string[]
+  metrics: Metrics
+  timeline: Segment[]
+  history: GAGenerationPoint[]
+}
+
+export interface OptimizationCompareResp {
+  dataset_source: string
+  process_count: number
+  objective: GAObjective
+  seed: number
+  population_size: number
+  iterations: number
+  baselines: Record<Algo, Metrics>
+  ga: OptimizerCompareEntry
+  pso: OptimizerCompareEntry
+  aco: OptimizerCompareEntry
+}
 
 export interface GAOptimizeRequest {
   dataset: 'current' | 'sample'
@@ -62,6 +120,7 @@ export interface GAResultRow {
 export interface GAOptimizationSummary {
   id: number
   name: string
+  algorithm?: OptAlgo
   dataset_source: string
   status: string
   created_at: string
@@ -69,9 +128,11 @@ export interface GAOptimizationSummary {
   config: Record<string, unknown>
   best_fitness: number
   best_objective: number
+  runtime_ms?: number
   best_chromosome: string[]
   decoded_order: string[]
   ga_metrics: Metrics
+  metrics?: Metrics
 }
 
 export interface GAOptimizationDetail extends GAOptimizationSummary {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
-import { BookOpen, Cpu, Dna, GitCompare, History, LayoutDashboard, ListChecks, Moon, Play, Sun, Table2, Menu } from 'lucide-react'
+import { BarChart3, BookOpen, Bug, Cpu, Dna, GitCompare, History, LayoutDashboard, ListChecks, Moon, Play, Sparkles, Sun, Table2, Menu } from 'lucide-react'
 import { api } from './services/api'
 import Dashboard from './pages/Dashboard'
 import Processes from './pages/Processes'
@@ -9,6 +9,9 @@ import RunSim from './pages/RunSim'
 import Results from './pages/Results'
 import Comparison from './pages/Comparison'
 import GAOptimization from './pages/GAOptimization'
+import PSOOptimization from './pages/PSOOptimization'
+import ACOOptimization from './pages/ACOOptimization'
+import OptimizeCompare from './pages/OptimizeCompare'
 import Learn from './pages/Learn'
 import HistoryPage from './pages/History'
 
@@ -16,6 +19,9 @@ const nav = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard }, { to: '/processes', label: 'Processes', icon: Table2 },
   { to: '/fuzzy', label: 'Fuzzy System', icon: Cpu }, { to: '/run', label: 'Run Simulation', icon: Play },
   { to: '/ga', label: 'GA Optimization', icon: Dna },
+  { to: '/pso', label: 'PSO Optimization', icon: Sparkles },
+  { to: '/aco', label: 'ACO Optimization', icon: Bug },
+  { to: '/opt-compare', label: 'GA vs PSO vs ACO', icon: BarChart3 },
   { to: '/results', label: 'Results', icon: ListChecks }, { to: '/compare', label: 'Comparison', icon: GitCompare },
   { to: '/learn', label: 'Learn Fuzzy Logic', icon: BookOpen }, { to: '/history', label: 'History & Reports', icon: History },
 ]
@@ -49,6 +55,9 @@ export default function App() {
             <Route path="/" element={<Dashboard />} /><Route path="/processes" element={<Processes />} />
             <Route path="/fuzzy" element={<FuzzyConfig />} /><Route path="/run" element={<RunSim />} />
             <Route path="/ga" element={<GAOptimization />} />
+            <Route path="/pso" element={<PSOOptimization />} />
+            <Route path="/aco" element={<ACOOptimization />} />
+            <Route path="/opt-compare" element={<OptimizeCompare />} />
             <Route path="/results/:id?" element={<Results />} /><Route path="/compare/:id?" element={<Comparison />} />
             <Route path="/learn" element={<Learn />} /><Route path="/history" element={<HistoryPage />} />
           </Routes>

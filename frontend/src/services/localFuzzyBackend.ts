@@ -372,18 +372,128 @@ export const localFuzzyApi = {
     const detail = runGALocal(procs, body)
     const existing = loadGARuns()
     const nextId = existing.length ? Math.max(...existing.map((r) => r.id)) + 1 : 1
-    const saved: T.GAOptimizationDetail = { ...detail, id: nextId }
+    const saved: T.GAOptimizationDetail = { ...detail, id: nextId, algorithm: 'ga' }
     saveGARuns([saved, ...existing])
     return saved
   },
-  gaRuns: async (): Promise<T.GAOptimizationSummary[]> => loadGARuns(),
+  gaRuns: async (): Promise<T.GAOptimizationSummary[]> => loadGARuns().filter((r) => (r.algorithm ?? 'ga') === 'ga'),
   gaRunDetail: async (id: number): Promise<T.GAOptimizationDetail> => {
     const found = loadGARuns().find((r) => r.id === id)
-    if (!found) throw new Error(`GA optimization run ${id} not found`)
+    if (!found) throw new Error(`Optimization run ${id} not found`)
     return found
   },
   deleteGARun: async (id: number): Promise<void> => {
     saveGARuns(loadGARuns().filter((r) => r.id !== id))
+  },
+  runPSO: async (body: T.PSOOptimizeRequest): Promise<T.GAOptimizationDetail> => {
+    const procs = body.dataset === 'sample' ? SAMPLE_PROCESSES : loadProcs()
+    if (!procs.length) throw new Error('The dataset is empty. Add processes or load the sample dataset first.')
+    const detail = runPSOLocal(procs, body)
+    const existing = loadGARuns()
+    const nextId = existing.length ? Math.max(...existing.map((r) => r.id)) + 1 : 1
+    const saved: T.GAOptimizationDetail = { ...detail, id: nextId, algorithm: 'pso' }
+    saveGARuns([saved, ...existing])
+    return saved
+  },
+  runACO: async (body: T.ACOOptimizeRequest): Promise<T.GAOptimizationDetail> => {
+    const procs = body.dataset === 'sample' ? SAMPLE_PROCESSES : loadProcs()
+    if (!procs.length) throw new Error('The dataset is empty. Add processes or load the sample dataset first.')
+    const detail = runACOLocal(procs, body)
+    const existing = loadGARuns()
+    const nextId = existing.length ? Math.max(...existing.map((r) => r.id)) + 1 : 1
+    const saved: T.GAOptimizationDetail = { ...detail, id: nextId, algorithm: 'aco' }
+    saveGARuns([saved, ...existing])
+    return saved
+  },
+  optRuns: async (algorithm?: T.OptAlgo): Promise<T.GAOptimizationSummary[]> => {
+    const all = loadGARuns()
+    return algorithm ? all.filter((r) => (r.algorithm ?? 'ga') === algorithm) : all
+  },
+  optRunDetail: async (id: number): Promise<T.GAOptimizationDetail> => {
+    const found = loadGARuns().find((r) => r.id === id)
+    if (!found) throw new Error(`Optimization run ${id} not found`)
+    return found
+  },
+  deleteOptRun: async (id: number): Promise<void> => {
+    saveGARuns(loadGARuns().filter((r) => r.id !== id))
+  },
+  compareOptimizers: async (body: T.OptimizationCompareRequest): Promise<T.OptimizationCompareResp> => {
+    const procs = body.dataset === 'sample' ? SAMPLE_PROCESSES : loadProcs()
+    if (!procs.length) throw new Error('The dataset is empty. Add processes or load the sample dataset first.')
+    const ga = runGALocal(procs, {
+      dataset: body.dataset,
+      population_size: body.population_size,
+      generations: body.iterations,
+      crossover_prob: 0.85,
+      mutation_prob: 0.15,
+      elitism_count: Math.min(2, body.population_size - 1),
+      selection_method: 'tournament',
+      tournament_size: Math.min(3, body.population_size),
+      objective: body.objective,
+      seed: body.seed,
+    })
+    const pso = runPSOLocal(procs, {
+      dataset: body.dataset,
+      swarm_size: body.population_size,
+      iterations: body.iterations,
+      inertia: 0.7,
+      cognitive: 1.5,
+      social: 1.5,
+      v_max: 0.5,
+      objective: body.objective,
+      seed: body.seed,
+    })
+    const aco = runACOLocal(procs, {
+      dataset: body.dataset,
+      num_ants: Math.min(200, body.population_size),
+      iterations: body.iterations,
+      alpha: 1.0,
+      beta: 2.0,
+      evaporation_rate: 0.3,
+      deposit_strength: 10.0,
+      objective: body.objective,
+      seed: body.seed,
+    })
+    return {
+      dataset_source: body.dataset,
+      process_count: procs.length,
+      objective: body.objective,
+      seed: body.seed,
+      population_size: body.population_size,
+      iterations: body.iterations,
+      baselines: {
+        fcfs: simulateAlgo(procs, 'fcfs').metrics,
+        priority: simulateAlgo(procs, 'priority').metrics,
+        fuzzy: simulateAlgo(procs, 'fuzzy').metrics,
+      },
+      ga: {
+        best_fitness: ga.best_fitness,
+        best_objective: ga.best_objective,
+        runtime_ms: ga.runtime_ms ?? 0,
+        decoded_order: ga.decoded_order,
+        metrics: ga.ga_metrics,
+        timeline: ga.ga_timeline,
+        history: ga.history,
+      },
+      pso: {
+        best_fitness: pso.best_fitness,
+        best_objective: pso.best_objective,
+        runtime_ms: pso.runtime_ms ?? 0,
+        decoded_order: pso.decoded_order,
+        metrics: pso.ga_metrics,
+        timeline: pso.ga_timeline,
+        history: pso.history,
+      },
+      aco: {
+        best_fitness: aco.best_fitness,
+        best_objective: aco.best_objective,
+        runtime_ms: aco.runtime_ms ?? 0,
+        decoded_order: aco.decoded_order,
+        metrics: aco.ga_metrics,
+        timeline: aco.ga_timeline,
+        history: aco.history,
+      },
+    }
   },
 }
 
@@ -596,6 +706,7 @@ function runGALocal(procs: T.ProcessIn[], body: T.GAOptimizeRequest): Omit<T.GAO
 
   return {
     name: body.name || `GA Optimization (seed=${body.seed})`,
+    algorithm: 'ga',
     dataset_source: body.dataset,
     status: 'completed',
     created_at: new Date().toISOString(),
@@ -605,12 +716,225 @@ function runGALocal(procs: T.ProcessIn[], body: T.GAOptimizeRequest): Omit<T.GAO
     decoded_order: bestSim.results.map((r) => r.pid),
     best_fitness: Number(globalBestFit.toFixed(6)),
     best_objective: Number(globalBestObj.toFixed(4)),
+    runtime_ms: 0,
     ga_metrics: bestSim.metrics,
     ga_timeline: bestSim.timeline,
     ga_results: bestSim.results,
     history,
     dataset: procs,
-    comparison_metrics: { fcfs: fcfs.metrics, priority: priority.metrics, fuzzy: fuzzy.metrics, ga: bestSim.metrics },
-    comparison_timelines: { fcfs: fcfs.timeline, priority: priority.timeline, fuzzy: fuzzy.timeline, ga: bestSim.timeline },
+    comparison_metrics: { fcfs: fcfs.metrics, priority: priority.metrics, fuzzy: fuzzy.metrics, ga: bestSim.metrics } as Record<T.ComparisonAlgo, T.Metrics>,
+    comparison_timelines: { fcfs: fcfs.timeline, priority: priority.timeline, fuzzy: fuzzy.timeline, ga: bestSim.timeline } as Record<T.ComparisonAlgo, T.Segment[]>,
+  }
+}
+
+function runPSOLocal(procs: T.ProcessIn[], body: T.PSOOptimizeRequest): Omit<T.GAOptimizationDetail, 'id'> {
+  const t0 = performance.now()
+  const rng = makeRng(body.seed)
+  const pids = procs.map((p) => p.pid)
+  const n = pids.length
+  const decodeKeys = (pos: number[]) =>
+    pos.map((v, i) => ({ v, i })).sort((a, b) => (a.v - b.v) || (a.i - b.i)).map((x) => pids[x.i])
+
+  const positions = Array.from({ length: body.swarm_size }, () => Array.from({ length: n }, () => rng.next()))
+  const velocities = Array.from({ length: body.swarm_size }, () =>
+    Array.from({ length: n }, () => (rng.next() * 2 - 1) * body.v_max),
+  )
+  const pbestPos = positions.map((p) => [...p])
+  const pbestFit = new Array(body.swarm_size).fill(-1)
+  let gbestPos = [...positions[0]]
+  let gbestChrom = decodeKeys(positions[0])
+  let gbestFit = -1
+  let gbestObj = Infinity
+  const history: T.GAGenerationPoint[] = []
+
+  for (let it = 1; it <= body.iterations; it++) {
+    const chroms: string[][] = []
+    const fits: number[] = []
+    for (let i = 0; i < body.swarm_size; i++) {
+      const ch = decodeKeys(positions[i])
+      const sim = simulateOrderLocal(procs, ch)
+      const obj = sim.metrics[body.objective]
+      const fit = 1 / (1 + Math.max(0, obj))
+      chroms.push(ch)
+      fits.push(fit)
+      if (fit > pbestFit[i]) {
+        pbestFit[i] = fit
+        pbestPos[i] = [...positions[i]]
+      }
+      if (fit > gbestFit) {
+        gbestFit = fit
+        gbestObj = obj
+        gbestPos = [...positions[i]]
+        gbestChrom = [...ch]
+      }
+    }
+    const uniqueCount = new Set(chroms.map((c) => c.join('|'))).size
+    history.push({
+      generation: it,
+      best_fitness: Number(gbestFit.toFixed(6)),
+      mean_fitness: Number((fits.reduce((s, f) => s + f, 0) / fits.length).toFixed(6)),
+      worst_fitness: Number(Math.min(...fits).toFixed(6)),
+      best_objective: Number(gbestObj.toFixed(4)),
+      diversity: Number((uniqueCount / body.swarm_size).toFixed(4)),
+      best_chromosome: [...gbestChrom],
+    })
+    if (it === body.iterations) break
+    for (let i = 0; i < body.swarm_size; i++) {
+      for (let d = 0; d < n; d++) {
+        const r1 = rng.next()
+        const r2 = rng.next()
+        let v =
+          body.inertia * velocities[i][d] +
+          body.cognitive * r1 * (pbestPos[i][d] - positions[i][d]) +
+          body.social * r2 * (gbestPos[d] - positions[i][d])
+        v = Math.max(-body.v_max, Math.min(body.v_max, v))
+        let x = positions[i][d] + v
+        if (x < 0) { x = 0; v *= -0.5 }
+        else if (x > 1) { x = 1; v *= -0.5 }
+        velocities[i][d] = v
+        positions[i][d] = x
+      }
+    }
+  }
+  const bestSim = simulateOrderLocal(procs, gbestChrom)
+  const fcfs = simulateAlgo(procs, 'fcfs')
+  const priority = simulateAlgo(procs, 'priority')
+  const fuzzy = simulateAlgo(procs, 'fuzzy')
+  return {
+    name: body.name || `PSO Optimization (seed=${body.seed})`,
+    algorithm: 'pso',
+    dataset_source: body.dataset,
+    status: 'completed',
+    created_at: new Date().toISOString(),
+    process_count: procs.length,
+    config: { ...body },
+    best_chromosome: gbestChrom,
+    decoded_order: bestSim.results.map((r) => r.pid),
+    best_fitness: Number(gbestFit.toFixed(6)),
+    best_objective: Number(gbestObj.toFixed(4)),
+    runtime_ms: Number((performance.now() - t0).toFixed(3)),
+    ga_metrics: bestSim.metrics,
+    ga_timeline: bestSim.timeline,
+    ga_results: bestSim.results,
+    history,
+    dataset: procs,
+    comparison_metrics: { fcfs: fcfs.metrics, priority: priority.metrics, fuzzy: fuzzy.metrics, pso: bestSim.metrics } as Record<T.ComparisonAlgo, T.Metrics>,
+    comparison_timelines: { fcfs: fcfs.timeline, priority: priority.timeline, fuzzy: fuzzy.timeline, pso: bestSim.timeline } as Record<T.ComparisonAlgo, T.Segment[]>,
+  }
+}
+
+function runACOLocal(procs: T.ProcessIn[], body: T.ACOOptimizeRequest): Omit<T.GAOptimizationDetail, 'id'> {
+  const t0 = performance.now()
+  const rng = makeRng(body.seed)
+  const pids = procs.map((p) => p.pid)
+  const n = pids.length
+  const eta = procs.map((p) => 1 / Math.max(1, p.burst + 0.25 * p.arrival))
+  const startTau = new Array(n).fill(1.0)
+  const edgeTau = Array.from({ length: n }, () => new Array(n).fill(1.0))
+
+  const weightedPick = (rem: number[], weights: number[]) => {
+    const total = weights.reduce((s, w) => s + w, 0)
+    if (total <= 0) return rem[rng.randInt(rem.length)]
+    const pick = rng.next() * total
+    let acc = 0
+    for (let i = 0; i < rem.length; i++) {
+      acc += weights[i]
+      if (acc >= pick) return rem[i]
+    }
+    return rem[rem.length - 1]
+  }
+
+  let gbestChrom = [...pids]
+  let gbestFit = -1
+  let gbestObj = Infinity
+  const history: T.GAGenerationPoint[] = []
+
+  for (let it = 1; it <= body.iterations; it++) {
+    const tours: number[][] = []
+    const chroms: string[][] = []
+    const objs: number[] = []
+    const fits: number[] = []
+
+    for (let a = 0; a < body.num_ants; a++) {
+      const rem = Array.from({ length: n }, (_, i) => i)
+      const tour: number[] = []
+      const w0 = rem.map((j) => Math.pow(startTau[j], body.alpha) * Math.pow(eta[j], body.beta))
+      const first = weightedPick(rem, w0)
+      tour.push(first)
+      rem.splice(rem.indexOf(first), 1)
+      while (rem.length) {
+        const prev = tour[tour.length - 1]
+        const w = rem.map((j) => Math.pow(edgeTau[prev][j], body.alpha) * Math.pow(eta[j], body.beta))
+        const nxt = weightedPick(rem, w)
+        tour.push(nxt)
+        rem.splice(rem.indexOf(nxt), 1)
+      }
+      const ch = tour.map((idx) => pids[idx])
+      const sim = simulateOrderLocal(procs, ch)
+      const obj = sim.metrics[body.objective]
+      const fit = 1 / (1 + Math.max(0, obj))
+      tours.push(tour)
+      chroms.push(ch)
+      objs.push(obj)
+      fits.push(fit)
+      if (fit > gbestFit) {
+        gbestFit = fit
+        gbestObj = obj
+        gbestChrom = [...ch]
+      }
+    }
+
+    const uniqueCount = new Set(chroms.map((c) => c.join('|'))).size
+    history.push({
+      generation: it,
+      best_fitness: Number(gbestFit.toFixed(6)),
+      mean_fitness: Number((fits.reduce((s, f) => s + f, 0) / fits.length).toFixed(6)),
+      worst_fitness: Number(Math.min(...fits).toFixed(6)),
+      best_objective: Number(gbestObj.toFixed(4)),
+      diversity: Number((uniqueCount / body.num_ants).toFixed(4)),
+      best_chromosome: [...gbestChrom],
+    })
+    if (it === body.iterations) break
+
+    const keep = 1 - body.evaporation_rate
+    for (let j = 0; j < n; j++) {
+      startTau[j] *= keep
+      for (let k = 0; k < n; k++) edgeTau[j][k] *= keep
+    }
+    for (let a = 0; a < body.num_ants; a++) {
+      const delta = body.deposit_strength / (1 + Math.max(0, objs[a]))
+      startTau[tours[a][0]] += delta
+      for (let s = 0; s < n - 1; s++) edgeTau[tours[a][s]][tours[a][s + 1]] += delta
+    }
+    for (let j = 0; j < n; j++) {
+      startTau[j] = Math.max(0.01, Math.min(20, startTau[j]))
+      for (let k = 0; k < n; k++) edgeTau[j][k] = Math.max(0.01, Math.min(20, edgeTau[j][k]))
+    }
+  }
+
+  const bestSim = simulateOrderLocal(procs, gbestChrom)
+  const fcfs = simulateAlgo(procs, 'fcfs')
+  const priority = simulateAlgo(procs, 'priority')
+  const fuzzy = simulateAlgo(procs, 'fuzzy')
+  return {
+    name: body.name || `ACO Optimization (seed=${body.seed})`,
+    algorithm: 'aco',
+    dataset_source: body.dataset,
+    status: 'completed',
+    created_at: new Date().toISOString(),
+    process_count: procs.length,
+    config: { ...body },
+    best_chromosome: gbestChrom,
+    decoded_order: bestSim.results.map((r) => r.pid),
+    best_fitness: Number(gbestFit.toFixed(6)),
+    best_objective: Number(gbestObj.toFixed(4)),
+    runtime_ms: Number((performance.now() - t0).toFixed(3)),
+    ga_metrics: bestSim.metrics,
+    ga_timeline: bestSim.timeline,
+    ga_results: bestSim.results,
+    history,
+    dataset: procs,
+    comparison_metrics: { fcfs: fcfs.metrics, priority: priority.metrics, fuzzy: fuzzy.metrics, aco: bestSim.metrics } as Record<T.ComparisonAlgo, T.Metrics>,
+    comparison_timelines: { fcfs: fcfs.timeline, priority: priority.timeline, fuzzy: fuzzy.timeline, aco: bestSim.timeline } as Record<T.ComparisonAlgo, T.Segment[]>,
   }
 }

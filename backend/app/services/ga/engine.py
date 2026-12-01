@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import random
+import time
 from typing import Any
 
 from app.services.ga.chromosome import create_chromosome, decode_schedule, validate_chromosome
@@ -60,6 +61,7 @@ def run_ga(procs: list[Proc], config: GAConfig | None = None) -> dict[str, Any]:
     cfg = config or GAConfig()
     cfg.validate()
 
+    t_start = time.perf_counter()
     rng = random.Random(cfg.seed)
     pids = [p.pid for p in procs]
 
@@ -171,12 +173,16 @@ def run_ga(procs: list[Proc], config: GAConfig | None = None) -> dict[str, Any]:
         for r in best_sim["results"]
     ]
 
+    runtime_ms = round((time.perf_counter() - t_start) * 1000, 3)
+
     return {
+        "algorithm": "ga",
         "config": asdict(cfg),
         "best_chromosome": global_best_chrom,
         "decoded_order": decoded_order,
         "best_fitness": round(global_best_fitness, 6),
         "best_objective": round(global_best_objective, 4),
+        "runtime_ms": runtime_ms,
         "ga_metrics": best_sim["metrics"],
         "ga_timeline": best_sim["timeline"],
         "ga_results": ga_results,

@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from app.models.models import OptimizationRun, ProcessModel, SimulationRun, SimulationResultRow
 from app.services import fuzzy_engine as fe
 from app.services.ga.engine import GAConfig, run_ga
+from app.services.optimization.aco import ACOConfig, run_aco
+from app.services.optimization.pso import PSOConfig, run_pso
 from app.services.scheduler import ALGORITHMS, Proc, simulate
 from app.services.data import SAMPLE_PROCESSES
 
@@ -69,6 +71,7 @@ def run_ga_and_store(db: Session, source: str, name: str | None, cfg: GAConfig) 
     res = run_ga(procs, cfg)
     opt = OptimizationRun(
         name=name or f"GA Optimization (seed={cfg.seed})",
+        algorithm="ga",
         dataset_source=source,
         config=res["config"],
         dataset=[asdict(p) for p in procs],
@@ -76,6 +79,7 @@ def run_ga_and_store(db: Session, source: str, name: str | None, cfg: GAConfig) 
         decoded_order=res["decoded_order"],
         best_fitness=res["best_fitness"],
         best_objective=res["best_objective"],
+        runtime_ms=res["runtime_ms"],
         ga_metrics=res["ga_metrics"],
         ga_timeline=res["ga_timeline"],
         ga_results=res["ga_results"],
@@ -89,10 +93,97 @@ def run_ga_and_store(db: Session, source: str, name: str | None, cfg: GAConfig) 
     return opt
 
 
+def _store_opt_result(db: Session, algorithm: str, source: str, name: str | None, procs: list[Proc], res: dict) -> OptimizationRun:
+    opt = OptimizationRun(
+        name=name,
+        algorithm=algorithm,
+        dataset_source=source,
+        config=res["config"],
+        dataset=[asdict(p) for p in procs],
+        best_chromosome=res["best_chromosome"],
+        decoded_order=res["decoded_order"],
+        best_fitness=res["best_fitness"],
+        best_objective=res["best_objective"],
+        runtime_ms=res["runtime_ms"],
+        ga_metrics=res["metrics"],
+        ga_timeline=res["timeline"],
+        ga_results=res["results"],
+        history=res["history"],
+        comparison_metrics=res["comparison_metrics"],
+        comparison_timelines=res["comparison_timelines"],
+    )
+    db.add(opt)
+    db.commit()
+    db.refresh(opt)
+    return opt
+
+
+def run_pso_and_store(db: Session, source: str, name: str | None, cfg: PSOConfig) -> OptimizationRun:
+    procs = dataset_for(db, source)
+    if not procs:
+        raise ValueError("The dataset is empty. Add processes or load the sample dataset first.")
+    res = run_pso(procs, cfg)
+    return _store_opt_result(db, "pso", source, name or f"PSO Optimization (seed={cfg.seed})", procs, res)
+
+
+def run_aco_and_store(db: Session, source: str, name: str | None, cfg: ACOConfig) -> OptimizationRun:
+    procs = dataset_for(db, source)
+    if not procs:
+        raise ValueError("The dataset is empty. Add processes or load the sample dataset first.")
+    res = run_aco(procs, cfg)
+    return _store_opt_result(db, "aco", source, name or f"ACO Optimization (seed={cfg.seed})", procs, res)
+
+
+def compare_optimizers(db: Session, source: str, objective: str, pop_size: int, iterations: int, seed: int) -> dict:
+    procs = dataset_for(db, source)
+    if not procs:
+        raise ValueError("The dataset is empty. Add processes or load the sample dataset first.")
+    ga_res = run_ga(procs, GAConfig(population_size=pop_size, generations=iterations, objective=objective, seed=seed))
+    pso_res = run_pso(procs, PSOConfig(swarm_size=pop_size, iterations=iterations, objective=objective, seed=seed))
+    aco_res = run_aco(procs, ACOConfig(num_ants=pop_size, iterations=iterations, objective=objective, seed=seed))
+    return {
+        "dataset_source": source,
+        "process_count": len(procs),
+        "objective": objective,
+        "seed": seed,
+        "population_size": pop_size,
+        "iterations": iterations,
+        "baselines": {alg: simulate(procs, alg)["metrics"] for alg in ALGORITHMS},
+        "ga": {
+            "best_fitness": ga_res["best_fitness"],
+            "best_objective": ga_res["best_objective"],
+            "runtime_ms": ga_res["runtime_ms"],
+            "decoded_order": ga_res["decoded_order"],
+            "metrics": ga_res["ga_metrics"],
+            "timeline": ga_res["ga_timeline"],
+            "history": ga_res["history"],
+        },
+        "pso": {
+            "best_fitness": pso_res["best_fitness"],
+            "best_objective": pso_res["best_objective"],
+            "runtime_ms": pso_res["runtime_ms"],
+            "decoded_order": pso_res["decoded_order"],
+            "metrics": pso_res["metrics"],
+            "timeline": pso_res["timeline"],
+            "history": pso_res["history"],
+        },
+        "aco": {
+            "best_fitness": aco_res["best_fitness"],
+            "best_objective": aco_res["best_objective"],
+            "runtime_ms": aco_res["runtime_ms"],
+            "decoded_order": aco_res["decoded_order"],
+            "metrics": aco_res["metrics"],
+            "timeline": aco_res["timeline"],
+            "history": aco_res["history"],
+        },
+    }
+
+
 def ga_run_summary(opt: OptimizationRun) -> dict:
     return {
         "id": opt.id,
         "name": opt.name,
+        "algorithm": opt.algorithm or "ga",
         "dataset_source": opt.dataset_source,
         "status": opt.status,
         "created_at": opt.created_at.isoformat(),
@@ -100,9 +191,11 @@ def ga_run_summary(opt: OptimizationRun) -> dict:
         "config": opt.config,
         "best_fitness": opt.best_fitness,
         "best_objective": opt.best_objective,
+        "runtime_ms": opt.runtime_ms or 0.0,
         "best_chromosome": opt.best_chromosome,
         "decoded_order": opt.decoded_order,
         "ga_metrics": opt.ga_metrics,
+        "metrics": opt.ga_metrics,
     }
 
 

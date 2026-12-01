@@ -10,21 +10,35 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.database.db import get_db
 from app.models.models import OptimizationRun, ProcessModel, SimulationRun
-from app.schemas.schemas import GAOptimizeRequest, ProcessIn, ProcessOut, RunRequest, InferRequest
+from app.schemas.schemas import (
+    ACOOptimizeRequest,
+    GAOptimizeRequest,
+    OptimizationCompareRequest,
+    ProcessIn,
+    ProcessOut,
+    PSOOptimizeRequest,
+    RunRequest,
+    InferRequest,
+)
 from app.services import fuzzy_engine as fe
 from app.services.data import SAMPLE_PROCESSES
 from app.services.evaluation import (
     LABELS,
+    compare_optimizers,
     fuzzy_settings,
     ga_run_detail,
     ga_run_summary,
     result_dict,
+    run_aco_and_store,
     run_and_store,
     run_detail,
     run_ga_and_store,
+    run_pso_and_store,
     run_summary,
 )
 from app.services.ga.engine import GAConfig
+from app.services.optimization.aco import ACOConfig
+from app.services.optimization.pso import PSOConfig
 
 log = logging.getLogger("api")
 router = APIRouter(prefix="/api")
@@ -317,7 +331,7 @@ def run_ga_optimization(body: GAOptimizeRequest, db: Session = Depends(get_db)):
 
 @router.get("/optimization/ga/runs")
 def list_ga_optimizations(db: Session = Depends(get_db)):
-    rows = db.query(OptimizationRun).order_by(OptimizationRun.id.desc()).all()
+    rows = db.query(OptimizationRun).filter(OptimizationRun.algorithm == "ga").order_by(OptimizationRun.id.desc()).all()
     return [ga_run_summary(r) for r in rows]
 
 
@@ -330,3 +344,79 @@ def get_ga_optimization(oid: int, db: Session = Depends(get_db)):
 def delete_ga_optimization(oid: int, db: Session = Depends(get_db)):
     db.delete(_get_ga_run(db, oid))
     db.commit()
+
+
+# ---------------- PSO, ACO & unified optimization endpoints ----------------
+@router.post("/optimization/pso/run", status_code=201)
+def run_pso_optimization(body: PSOOptimizeRequest, db: Session = Depends(get_db)):
+    cfg = PSOConfig(
+        swarm_size=body.swarm_size,
+        iterations=body.iterations,
+        inertia=body.inertia,
+        cognitive=body.cognitive,
+        social=body.social,
+        v_max=body.v_max,
+        objective=body.objective,
+        seed=body.seed,
+    )
+    try:
+        opt = run_pso_and_store(db, body.dataset, body.name, cfg)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return ga_run_detail(opt)
+
+
+@router.post("/optimization/aco/run", status_code=201)
+def run_aco_optimization(body: ACOOptimizeRequest, db: Session = Depends(get_db)):
+    cfg = ACOConfig(
+        num_ants=body.num_ants,
+        iterations=body.iterations,
+        alpha=body.alpha,
+        beta=body.beta,
+        evaporation_rate=body.evaporation_rate,
+        deposit_strength=body.deposit_strength,
+        objective=body.objective,
+        seed=body.seed,
+    )
+    try:
+        opt = run_aco_and_store(db, body.dataset, body.name, cfg)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return ga_run_detail(opt)
+
+
+@router.get("/optimization/runs")
+def list_all_optimizations(algorithm: str | None = Query(None), db: Session = Depends(get_db)):
+    q = db.query(OptimizationRun)
+    if algorithm:
+        if algorithm not in ("ga", "pso", "aco"):
+            raise HTTPException(422, "algorithm must be ga, pso, or aco")
+        q = q.filter(OptimizationRun.algorithm == algorithm)
+    rows = q.order_by(OptimizationRun.id.desc()).all()
+    return [ga_run_summary(r) for r in rows]
+
+
+@router.get("/optimization/runs/{oid}")
+def get_any_optimization(oid: int, db: Session = Depends(get_db)):
+    return ga_run_detail(_get_ga_run(db, oid))
+
+
+@router.delete("/optimization/runs/{oid}", status_code=204)
+def delete_any_optimization(oid: int, db: Session = Depends(get_db)):
+    db.delete(_get_ga_run(db, oid))
+    db.commit()
+
+
+@router.post("/optimization/compare")
+def compare_all_optimizers(body: OptimizationCompareRequest, db: Session = Depends(get_db)):
+    try:
+        return compare_optimizers(
+            db,
+            body.dataset,
+            body.objective,
+            body.population_size,
+            body.iterations,
+            body.seed,
+        )
+    except ValueError as e:
+        raise HTTPException(422, str(e))

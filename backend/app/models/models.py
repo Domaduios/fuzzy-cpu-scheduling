@@ -61,6 +61,7 @@ class OptimizationRun(Base):
     __tablename__ = "optimization_runs"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
+    algorithm: Mapped[str] = mapped_column(String(20), default="ga")
     dataset_source: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20), default="completed")
     config: Mapped[dict] = mapped_column(JSON)
@@ -69,6 +70,7 @@ class OptimizationRun(Base):
     decoded_order: Mapped[list] = mapped_column(JSON)
     best_fitness: Mapped[float] = mapped_column(Float)
     best_objective: Mapped[float] = mapped_column(Float)
+    runtime_ms: Mapped[float] = mapped_column(Float, default=0.0)
     ga_metrics: Mapped[dict] = mapped_column(JSON)
     ga_timeline: Mapped[list] = mapped_column(JSON)
     ga_results: Mapped[list] = mapped_column(JSON)

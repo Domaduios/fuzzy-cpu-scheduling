@@ -11,7 +11,7 @@ visualises it (Gantt charts, comparisons) and generates an **academic PDF/DOCX r
 
 ## Features
 Dashboard · process CRUD + CSV import + sample data · fuzzy configuration viewer (membership charts, rules) · run simulation ·
-**Genetic Algorithm (GA) Optimization** (permutation encoding, Order Crossover OX1, Swap Mutation, Elitism, convergence & diversity charts, 4-way comparison) ·
+**Genetic Algorithm (GA)**, **Particle Swarm Optimization (PSO)**, **Ant Colony Optimization (ACO)**, and **GA vs PSO vs ACO Comparison** (convergence, runtime, Gantt charts, experiment history) ·
 results with Gantt / sorting / filtering · algorithm comparison · interactive fuzzy-logic learning page · saved history, compare runs,
 CSV/JSON export, PDF/DOCX report · light/dark theme · responsive layout.
 
@@ -72,7 +72,7 @@ History & Reports → enter your **student name and ID** → download PDF/DOCX. 
 
 ## Tests
 ```bash
-cd backend && source .venv/bin/activate && python -m pytest -q      # 50 tests
+cd backend && source .venv/bin/activate && python -m pytest -q      # 54 tests
 cd frontend && npm run build                                         # type-check + production build
 ```
 Tests use a temporary SQLite database; your data is never touched.

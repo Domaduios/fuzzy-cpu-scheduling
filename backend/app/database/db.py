@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from app.core.config import settings
 
@@ -17,7 +17,16 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 def init_db(eng=None):
     from app.models import models  # noqa: F401  (register tables)
-    Base.metadata.create_all(eng or engine)
+    target = eng or engine
+    Base.metadata.create_all(target)
+    inspector = inspect(target)
+    if "optimization_runs" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("optimization_runs")}
+        with target.begin() as conn:
+            if "algorithm" not in cols:
+                conn.execute(text("ALTER TABLE optimization_runs ADD COLUMN algorithm VARCHAR(20) DEFAULT 'ga' NOT NULL"))
+            if "runtime_ms" not in cols:
+                conn.execute(text("ALTER TABLE optimization_runs ADD COLUMN runtime_ms FLOAT DEFAULT 0.0 NOT NULL"))
 
 
 def get_db():

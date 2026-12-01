@@ -46,5 +46,11 @@ export const api = {
   gaRuns: () => req<T.GAOptimizationSummary[]>('/optimization/ga/runs', undefined, () => localFuzzyApi.gaRuns()),
   gaRunDetail: (id: number) => req<T.GAOptimizationDetail>(`/optimization/ga/runs/${id}`, undefined, () => localFuzzyApi.gaRunDetail(id)),
   deleteGARun: (id: number) => req<void>(`/optimization/ga/runs/${id}`, { method: 'DELETE' }, () => localFuzzyApi.deleteGARun(id)),
+  runPSO: (body: T.PSOOptimizeRequest) => req<T.GAOptimizationDetail>('/optimization/pso/run', json('POST', body), () => localFuzzyApi.runPSO(body)),
+  runACO: (body: T.ACOOptimizeRequest) => req<T.GAOptimizationDetail>('/optimization/aco/run', json('POST', body), () => localFuzzyApi.runACO(body)),
+  optRuns: (algorithm?: T.OptAlgo) => req<T.GAOptimizationSummary[]>(`/optimization/runs${algorithm ? `?algorithm=${algorithm}` : ''}`, undefined, () => localFuzzyApi.optRuns(algorithm)),
+  optRunDetail: (id: number) => req<T.GAOptimizationDetail>(`/optimization/runs/${id}`, undefined, () => localFuzzyApi.optRunDetail(id)),
+  deleteOptRun: (id: number) => req<void>(`/optimization/runs/${id}`, { method: 'DELETE' }, () => localFuzzyApi.deleteOptRun(id)),
+  compareOptimizers: (body: T.OptimizationCompareRequest) => req<T.OptimizationCompareResp>('/optimization/compare', json('POST', body), () => localFuzzyApi.compareOptimizers(body)),
   url: (path: string) => API_BASE + path,
 }

@@ -26,19 +26,19 @@ import type {
 } from '../types'
 
 const COMP_ALGS: ComparisonAlgo[] = ['fcfs', 'priority', 'fuzzy', 'ga']
-const COMP_LABEL: Record<ComparisonAlgo, string> = {
+const COMP_LABEL: Record<string, string> = {
   fcfs: 'FCFS',
   priority: 'Conventional Priority',
   fuzzy: 'Fuzzy Scheduling',
   ga: 'GA-Optimized',
 }
-const COMP_SHORT: Record<ComparisonAlgo, string> = {
+const COMP_SHORT: Record<string, string> = {
   fcfs: 'FCFS',
   priority: 'Priority',
   fuzzy: 'Fuzzy',
   ga: 'GA',
 }
-const COMP_COLOR: Record<ComparisonAlgo, string> = {
+const COMP_COLOR: Record<string, string> = {
   fcfs: '#475569',
   priority: '#D97706',
   fuzzy: '#2563EB',
