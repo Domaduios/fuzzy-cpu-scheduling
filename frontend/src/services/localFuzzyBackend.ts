@@ -168,6 +168,7 @@ const SAMPLE_PROCESSES: T.ProcessIn[] = [
 
 const PROCS_KEY = 'fuzzysched_demo_procs_v1'
 const RUNS_KEY = 'fuzzysched_demo_runs_v1'
+const GA_RUNS_KEY = 'fuzzysched_demo_ga_runs_v1'
 
 function loadProcs(): T.ProcessRow[] {
   try {
@@ -365,4 +366,251 @@ export const localFuzzyApi = {
     })),
   }),
   infer: async (waiting: number, importance: number) => inferLocal(waiting, importance),
+  runGA: async (body: T.GAOptimizeRequest): Promise<T.GAOptimizationDetail> => {
+    const procs = body.dataset === 'sample' ? SAMPLE_PROCESSES : loadProcs()
+    if (!procs.length) throw new Error('The dataset is empty. Add processes or load the sample dataset first.')
+    const detail = runGALocal(procs, body)
+    const existing = loadGARuns()
+    const nextId = existing.length ? Math.max(...existing.map((r) => r.id)) + 1 : 1
+    const saved: T.GAOptimizationDetail = { ...detail, id: nextId }
+    saveGARuns([saved, ...existing])
+    return saved
+  },
+  gaRuns: async (): Promise<T.GAOptimizationSummary[]> => loadGARuns(),
+  gaRunDetail: async (id: number): Promise<T.GAOptimizationDetail> => {
+    const found = loadGARuns().find((r) => r.id === id)
+    if (!found) throw new Error(`GA optimization run ${id} not found`)
+    return found
+  },
+  deleteGARun: async (id: number): Promise<void> => {
+    saveGARuns(loadGARuns().filter((r) => r.id !== id))
+  },
+}
+
+function loadGARuns(): T.GAOptimizationDetail[] {
+  try {
+    const raw = localStorage.getItem(GA_RUNS_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch { /* ignore */ }
+  return []
+}
+
+function saveGARuns(runs: T.GAOptimizationDetail[]): void {
+  localStorage.setItem(GA_RUNS_KEY, JSON.stringify(runs.slice(0, 30)))
+}
+
+function makeRng(seed: number) {
+  let state = (seed >>> 0) || 1
+  const next = () => {
+    state = (state + 0x6D2B79F5) >>> 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const randInt = (max: number) => Math.floor(next() * max)
+  const shuffle = <X>(arr: X[]): X[] => {
+    const copy = [...arr]
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = randInt(i + 1)
+      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    }
+    return copy
+  }
+  return { next, randInt, shuffle }
+}
+
+function simulateOrderLocal(procs: T.ProcessIn[], order: string[]) {
+  const rank = new Map(order.map((pid, idx) => [pid, idx]))
+  const pending = [...procs].sort((a, b) => (a.arrival - b.arrival) || a.pid.localeCompare(b.pid))
+  const results: T.GAResultRow[] = []
+  const timeline: T.Segment[] = []
+  let clock = pending.length ? pending[0].arrival : 0
+  const t0 = clock
+
+  while (pending.length) {
+    const ready = pending.filter((p) => p.arrival <= clock)
+    if (!ready.length) {
+      const nxt = Math.min(...pending.map((p) => p.arrival))
+      timeline.push({ type: 'idle', pid: null, start: clock, end: nxt })
+      clock = nxt
+      continue
+    }
+    ready.sort((a, b) => (rank.get(a.pid)! - rank.get(b.pid)!) || (a.arrival - b.arrival) || a.pid.localeCompare(b.pid))
+    const sel = ready[0]
+    const start = clock
+    const end = clock + sel.burst
+    const tat = end - sel.arrival
+    results.push({
+      algorithm: 'ga',
+      pid: sel.pid,
+      exec_order: results.length + 1,
+      arrival: sel.arrival,
+      burst: sel.burst,
+      importance: sel.importance,
+      decision_waiting: Number((clock - sel.arrival).toFixed(4)),
+      priority_score: procs.length - rank.get(sel.pid)!,
+      start,
+      completion: end,
+      waiting: Number((tat - sel.burst).toFixed(4)),
+      turnaround: Number(tat.toFixed(4)),
+      response: Number((start - sel.arrival).toFixed(4)),
+    })
+    timeline.push({ type: 'run', pid: sel.pid, start, end })
+    clock = end
+    const idx = pending.findIndex((p) => p.pid === sel.pid)
+    if (idx >= 0) pending.splice(idx, 1)
+  }
+
+  const n = results.length
+  const busy = results.reduce((s, r) => s + r.burst, 0)
+  const interval = n ? clock - t0 : 0
+  const avg = (fn: (r: T.GAResultRow) => number) => (n ? Number((results.reduce((s, r) => s + fn(r), 0) / n).toFixed(4)) : 0)
+  return {
+    results,
+    timeline,
+    metrics: {
+      avg_waiting: avg((r) => r.waiting),
+      avg_turnaround: avg((r) => r.turnaround),
+      avg_response: avg((r) => r.response),
+      cpu_utilization: interval ? Number(((100 * busy) / interval).toFixed(4)) : 0,
+      throughput: interval ? Number((n / interval).toFixed(6)) : 0,
+      makespan: clock,
+      interval_start: t0,
+    },
+  }
+}
+
+function runGALocal(procs: T.ProcessIn[], body: T.GAOptimizeRequest): Omit<T.GAOptimizationDetail, 'id'> {
+  const rng = makeRng(body.seed)
+  const pids = procs.map((p) => p.pid)
+  let population = Array.from({ length: body.population_size }, () => rng.shuffle(pids))
+  const history: T.GAGenerationPoint[] = []
+  let globalBestChrom = [...population[0]]
+  let globalBestFit = -1
+  let globalBestObj = Infinity
+
+  const ox = (p1: string[], p2: string[]): [string[], string[]] => {
+    const n = p1.length
+    if (n < 2) return [[...p1], [...p2]]
+    let a = rng.randInt(n)
+    let b = rng.randInt(n)
+    while (b === a) b = rng.randInt(n)
+    const [c1, c2] = a < b ? [a, b] : [b, a]
+    const build = (pa: string[], pb: string[]) => {
+      const child = new Array<string>(n)
+      const slice = new Set<string>()
+      for (let i = c1; i <= c2; i++) {
+        child[i] = pa[i]
+        slice.add(pa[i])
+      }
+      const fill: string[] = []
+      for (let off = 0; off < n; off++) {
+        const g = pb[(c2 + 1 + off) % n]
+        if (!slice.has(g)) fill.push(g)
+      }
+      let pos = (c2 + 1) % n
+      for (const g of fill) {
+        child[pos] = g
+        pos = (pos + 1) % n
+      }
+      return child
+    }
+    return [build(p1, p2), build(p2, p1)]
+  }
+
+  for (let gen = 1; gen <= body.generations; gen++) {
+    const sims = population.map((ch) => simulateOrderLocal(procs, ch))
+    const objs = sims.map((s) => s.metrics[body.objective])
+    const fits = objs.map((o) => 1 / (1 + Math.max(0, o)))
+
+    let bestIdx = 0
+    for (let i = 1; i < fits.length; i++) if (fits[i] > fits[bestIdx]) bestIdx = i
+    if (fits[bestIdx] > globalBestFit) {
+      globalBestFit = fits[bestIdx]
+      globalBestObj = objs[bestIdx]
+      globalBestChrom = [...population[bestIdx]]
+    }
+
+    const meanFit = fits.reduce((s, f) => s + f, 0) / fits.length
+    const worstFit = Math.min(...fits)
+    const uniqueCount = new Set(population.map((c) => c.join('|'))).size
+    history.push({
+      generation: gen,
+      best_fitness: Number(fits[bestIdx].toFixed(6)),
+      mean_fitness: Number(meanFit.toFixed(6)),
+      worst_fitness: Number(worstFit.toFixed(6)),
+      best_objective: Number(objs[bestIdx].toFixed(4)),
+      diversity: Number((uniqueCount / population.length).toFixed(4)),
+      best_chromosome: [...population[bestIdx]],
+    })
+
+    if (gen === body.generations) break
+
+    const ranked = population.map((_, i) => i).sort((a, b) => fits[b] - fits[a])
+    const nextPop = ranked.slice(0, body.elitism_count).map((i) => [...population[i]])
+
+    const selectParent = () => {
+      if (body.selection_method === 'roulette') {
+        const total = fits.reduce((s, f) => s + f, 0)
+        const pick = rng.next() * total
+        let acc = 0
+        for (let i = 0; i < population.length; i++) {
+          acc += fits[i]
+          if (acc >= pick) return [...population[i]]
+        }
+        return [...population[population.length - 1]]
+      }
+      let win = rng.randInt(population.length)
+      for (let t = 1; t < body.tournament_size; t++) {
+        const cand = rng.randInt(population.length)
+        if (fits[cand] > fits[win]) win = cand
+      }
+      return [...population[win]]
+    }
+
+    const mutate = (ch: string[]) => {
+      const m = [...ch]
+      if (m.length >= 2 && rng.next() < body.mutation_prob) {
+        const i = rng.randInt(m.length)
+        let j = rng.randInt(m.length)
+        while (j === i) j = rng.randInt(m.length)
+        ;[m[i], m[j]] = [m[j], m[i]]
+      }
+      return m
+    }
+
+    while (nextPop.length < body.population_size) {
+      const p1 = selectParent()
+      const p2 = selectParent()
+      const [c1, c2] = rng.next() < body.crossover_prob ? ox(p1, p2) : [[...p1], [...p2]]
+      nextPop.push(mutate(c1))
+      if (nextPop.length < body.population_size) nextPop.push(mutate(c2))
+    }
+    population = nextPop
+  }
+
+  const bestSim = simulateOrderLocal(procs, globalBestChrom)
+  const fcfs = simulateAlgo(procs, 'fcfs')
+  const priority = simulateAlgo(procs, 'priority')
+  const fuzzy = simulateAlgo(procs, 'fuzzy')
+
+  return {
+    name: body.name || `GA Optimization (seed=${body.seed})`,
+    dataset_source: body.dataset,
+    status: 'completed',
+    created_at: new Date().toISOString(),
+    process_count: procs.length,
+    config: { ...body },
+    best_chromosome: globalBestChrom,
+    decoded_order: bestSim.results.map((r) => r.pid),
+    best_fitness: Number(globalBestFit.toFixed(6)),
+    best_objective: Number(globalBestObj.toFixed(4)),
+    ga_metrics: bestSim.metrics,
+    ga_timeline: bestSim.timeline,
+    ga_results: bestSim.results,
+    history,
+    dataset: procs,
+    comparison_metrics: { fcfs: fcfs.metrics, priority: priority.metrics, fuzzy: fuzzy.metrics, ga: bestSim.metrics },
+    comparison_timelines: { fcfs: fcfs.timeline, priority: priority.timeline, fuzzy: fuzzy.timeline, ga: bestSim.timeline },
+  }
 }

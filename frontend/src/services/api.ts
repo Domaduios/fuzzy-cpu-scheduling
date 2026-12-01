@@ -42,9 +42,9 @@ export const api = {
   comparison: (id: number) => req<T.CompareResp>(`/simulations/${id}/comparison`, undefined, () => localFuzzyApi.comparison(id)),
   fuzzyConfig: () => req<T.FuzzyConfig>('/fuzzy/config', undefined, () => localFuzzyApi.fuzzyConfig()),
   infer: (waiting: number, importance: number) => req<T.InferResp>('/fuzzy/infer', json('POST', { waiting, importance }), () => localFuzzyApi.infer(waiting, importance)),
-  runGA: (body: T.GAOptimizeRequest) => req<T.GAOptimizationDetail>('/optimization/ga/run', json('POST', body)),
-  gaRuns: () => req<T.GAOptimizationSummary[]>('/optimization/ga/runs'),
-  gaRunDetail: (id: number) => req<T.GAOptimizationDetail>(`/optimization/ga/runs/${id}`),
-  deleteGARun: (id: number) => req<void>(`/optimization/ga/runs/${id}`, { method: 'DELETE' }),
+  runGA: (body: T.GAOptimizeRequest) => req<T.GAOptimizationDetail>('/optimization/ga/run', json('POST', body), () => localFuzzyApi.runGA(body)),
+  gaRuns: () => req<T.GAOptimizationSummary[]>('/optimization/ga/runs', undefined, () => localFuzzyApi.gaRuns()),
+  gaRunDetail: (id: number) => req<T.GAOptimizationDetail>(`/optimization/ga/runs/${id}`, undefined, () => localFuzzyApi.gaRunDetail(id)),
+  deleteGARun: (id: number) => req<void>(`/optimization/ga/runs/${id}`, { method: 'DELETE' }, () => localFuzzyApi.deleteGARun(id)),
   url: (path: string) => API_BASE + path,
 }
