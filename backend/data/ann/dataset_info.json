@@ -1,0 +1,178 @@
+{
+  "dataset_name": "Delve Computer Activity Database (cpu_act)",
+  "openml_id": 197,
+  "source_url": "https://www.openml.org/d/197",
+  "original_url": "https://www.cs.toronto.edu/~delve/data/comp-activ/desc.html",
+  "raw_rows": 8192,
+  "clean_rows": 8192,
+  "num_features": 21,
+  "features": [
+    "lread",
+    "lwrite",
+    "scall",
+    "sread",
+    "swrite",
+    "fork",
+    "exec",
+    "rchar",
+    "wchar",
+    "pgout",
+    "ppgout",
+    "pgfree",
+    "pgscan",
+    "atch",
+    "pgin",
+    "ppgin",
+    "pflt",
+    "vflt",
+    "runqsz",
+    "freemem",
+    "freeswap"
+  ],
+  "feature_descriptions": {
+    "lread": "Reads/sec between system buffers and user memory",
+    "lwrite": "Writes/sec between system buffers and user memory",
+    "scall": "System calls per second",
+    "sread": "System read calls per second",
+    "swrite": "System write calls per second",
+    "fork": "Process fork system calls per second",
+    "exec": "Process exec system calls per second",
+    "rchar": "Characters transferred by read calls per second",
+    "wchar": "Characters transferred by write calls per second",
+    "pgout": "Page-out requests per second",
+    "ppgout": "Pages paged out per second",
+    "pgfree": "Pages placed on free list per second",
+    "pgscan": "Pages scanned by page daemon per second",
+    "atch": "Page attaches per second",
+    "pgin": "Page-in requests per second",
+    "ppgin": "Pages paged in per second",
+    "pflt": "Page faults from protection errors per second",
+    "vflt": "Page faults from address translation per second",
+    "runqsz": "Process run-queue size (scheduled ready processes)",
+    "freemem": "Memory pages available to user processes",
+    "freeswap": "Disk blocks available for page swapping"
+  },
+  "target": "usr",
+  "target_description": "Percentage of time CPUs run in user mode (0\u2013100%)",
+  "missing_values_before": 0,
+  "missing_values_after": 0,
+  "target_stats": {
+    "min": 0.0,
+    "max": 99.0,
+    "mean": 83.9689,
+    "std": 18.4019
+  },
+  "train_rows": 6553,
+  "test_rows": 1639,
+  "test_size": 0.2,
+  "seed": 42,
+  "feature_medians": {
+    "lread": 7.0,
+    "lwrite": 1.0,
+    "scall": 2048.0,
+    "sread": 167.0,
+    "swrite": 118.0,
+    "fork": 0.8,
+    "exec": 1.2,
+    "rchar": 125039.0,
+    "wchar": 46672.0,
+    "pgout": 0.0,
+    "ppgout": 0.0,
+    "pgfree": 0.0,
+    "pgscan": 0.0,
+    "atch": 0.0,
+    "pgin": 2.8,
+    "ppgin": 3.98,
+    "pflt": 64.2,
+    "vflt": 121.76,
+    "runqsz": 2.0,
+    "freemem": 572.0,
+    "freeswap": 1133731.0
+  },
+  "feature_ranges": {
+    "lread": [
+      0.0,
+      1845.0
+    ],
+    "lwrite": [
+      0.0,
+      575.0
+    ],
+    "scall": [
+      109.0,
+      12493.0
+    ],
+    "sread": [
+      6.0,
+      5318.0
+    ],
+    "swrite": [
+      7.0,
+      5456.0
+    ],
+    "fork": [
+      0.0,
+      20.12
+    ],
+    "exec": [
+      0.0,
+      59.56
+    ],
+    "rchar": [
+      278.0,
+      2526649.0
+    ],
+    "wchar": [
+      1498.0,
+      1801623.0
+    ],
+    "pgout": [
+      0.0,
+      81.44
+    ],
+    "ppgout": [
+      0.0,
+      184.2
+    ],
+    "pgfree": [
+      0.0,
+      364.8
+    ],
+    "pgscan": [
+      0.0,
+      1051.2
+    ],
+    "atch": [
+      0.0,
+      211.58
+    ],
+    "pgin": [
+      0.0,
+      141.2
+    ],
+    "ppgin": [
+      0.0,
+      292.61
+    ],
+    "pflt": [
+      0.0,
+      899.8
+    ],
+    "vflt": [
+      0.2,
+      1365.0
+    ],
+    "runqsz": [
+      1.0,
+      2823.0
+    ],
+    "freemem": [
+      55.0,
+      12027.0
+    ],
+    "freeswap": [
+      2.0,
+      2243187.0
+    ]
+  }
+}

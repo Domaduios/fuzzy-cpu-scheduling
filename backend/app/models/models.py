@@ -78,3 +78,25 @@ class OptimizationRun(Base):
     comparison_metrics: Mapped[dict] = mapped_column(JSON)
     comparison_timelines: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ANNModelRun(Base):
+    __tablename__ = "ann_model_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    model_type: Mapped[str] = mapped_column(String(60))
+    dataset_name: Mapped[str] = mapped_column(String(120))
+    architecture: Mapped[dict] = mapped_column(JSON)
+    train_metrics: Mapped[dict] = mapped_column(JSON)
+    test_metrics: Mapped[dict] = mapped_column(JSON)
+    runtime_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ANNPredictionLog(Base):
+    __tablename__ = "ann_predictions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    predicted_usr: Mapped[float] = mapped_column(Float)
+    features: Mapped[dict] = mapped_column(JSON)
+    model_test_r2: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

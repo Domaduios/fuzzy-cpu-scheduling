@@ -52,5 +52,8 @@ export const api = {
   optRunDetail: (id: number) => req<T.GAOptimizationDetail>(`/optimization/runs/${id}`, undefined, () => localFuzzyApi.optRunDetail(id)),
   deleteOptRun: (id: number) => req<void>(`/optimization/runs/${id}`, { method: 'DELETE' }, () => localFuzzyApi.deleteOptRun(id)),
   compareOptimizers: (body: T.OptimizationCompareRequest) => req<T.OptimizationCompareResp>('/optimization/compare', json('POST', body), () => localFuzzyApi.compareOptimizers(body)),
+  annStatus: () => req<T.ANNStatusResp>('/ann/status', undefined, () => localFuzzyApi.annStatus()),
+  annTrain: (body: T.ANNTrainRequest) => req<T.ANNTrainResp>('/ann/train', json('POST', body), () => localFuzzyApi.annTrain(body)),
+  annPredict: (features: Record<string, number>) => req<T.ANNPredictResp>('/ann/predict', json('POST', { features }), () => localFuzzyApi.annPredict(features)),
   url: (path: string) => API_BASE + path,
 }

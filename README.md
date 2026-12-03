@@ -72,10 +72,19 @@ History & Reports → enter your **student name and ID** → download PDF/DOCX. 
 
 ## Tests
 ```bash
-cd backend && source .venv/bin/activate && python -m pytest -q      # 54 tests
+cd backend && source .venv/bin/activate && python -m pytest -q      # 58 tests (Fuzzy + GA/PSO/ACO + ANN)
 cd frontend && npm run build                                         # type-check + production build
 ```
 Tests use a temporary SQLite database; your data is never touched.
+
+## Artificial Neural Network (ANN) Module (AI312 Chapter 5)
+Complementary to the discrete process scheduling (Fuzzy, GA, PSO, ACO — with Optimization already completed and submitted separately), the ANN module performs supervised regression to predict system-wide **CPU user-mode utilization (%)** (`usr`) from 21 OS kernel activity counters.
+
+* **Public Dataset**: Delve Computer Activity Database (`cpu_act`, OpenML ID `197`, `https://www.openml.org/d/197`) — 8,192 clean records, 21 numeric features, 0 missing values, 80/20 split (6,553 train / 1,639 unseen test).
+* **Model Pipeline**: Leakage-free `StandardScaler` (fit on train only) + `MLPRegressor` (`hidden_layer_sizes=(64, 32)`, `activation='relu'`, `solver='adam'`, `alpha=0.001`, `early_stopping=True`).
+* **Measured Test Performance**: `MAE = 1.9009%`, `MSE = 7.0518`, `RMSE = 2.6555%`, `R² = 0.976467`.
+* **API Endpoints**: `GET /api/ann/status`, `POST /api/ann/train`, `POST /api/ann/predict`.
+* **Frontend Route**: `/ann` (`ANNPrediction.tsx`) with training controls, loss curve, Actual vs. Predicted scatter plot, permutation importance, and live inference.
 
 ## Exports
 Results page → CSV / JSON. History page → CSV, JSON, PDF, DOCX. API: `GET /api/simulations/{id}/export.csv|export.json|report.pdf|report.docx`.

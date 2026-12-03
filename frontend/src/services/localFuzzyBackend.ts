@@ -495,6 +495,34 @@ export const localFuzzyApi = {
       },
     }
   },
+  annStatus: async (): Promise<T.ANNStatusResp> => {
+    try {
+      const res = await fetch('/ann_evaluation.json')
+      if (res.ok) {
+        const evaluation: T.ANNEvaluation = await res.json()
+        return {
+          ready: true,
+          detail: 'Offline static snapshot of trained MLPRegressor evaluation (start FastAPI backend for live retraining & inference).',
+          evaluation,
+          model_runs: [],
+          recent_predictions: [],
+        }
+      }
+    } catch { /* ignore */ }
+    return {
+      ready: false,
+      detail: 'ANN backend is unreachable and offline evaluation snapshot is unavailable.',
+      evaluation: null,
+      model_runs: [],
+      recent_predictions: [],
+    }
+  },
+  annTrain: async (_body: T.ANNTrainRequest): Promise<T.ANNTrainResp> => {
+    throw new Error('Live MLPRegressor training requires the FastAPI Python backend (scikit-learn).')
+  },
+  annPredict: async (_features: Record<string, number>): Promise<T.ANNPredictResp> => {
+    throw new Error('Live ANN inference requires the FastAPI Python backend (scikit-learn).')
+  },
 }
 
 function loadGARuns(): T.GAOptimizationDetail[] {

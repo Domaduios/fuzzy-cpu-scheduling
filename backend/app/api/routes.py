@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 from pydantic import ValidationError
 from app.core.config import settings
 from app.database.db import get_db
-from app.models.models import OptimizationRun, ProcessModel, SimulationRun
+from app.models.models import ANNModelRun, ANNPredictionLog, OptimizationRun, ProcessModel, SimulationRun
 from app.schemas.schemas import (
     ACOOptimizeRequest,
+    ANNPredictRequest,
+    ANNTrainRequest,
     GAOptimizeRequest,
     OptimizationCompareRequest,
     ProcessIn,
@@ -21,6 +23,13 @@ from app.schemas.schemas import (
     InferRequest,
 )
 from app.services import fuzzy_engine as fe
+from app.services.ann import (
+    ANNConfig,
+    ANNModelNotReadyError,
+    load_ann_metadata,
+    predict_cpu_utilization,
+    train_ann,
+)
 from app.services.data import SAMPLE_PROCESSES
 from app.services.evaluation import (
     LABELS,
@@ -420,3 +429,91 @@ def compare_all_optimizers(body: OptimizationCompareRequest, db: Session = Depen
         )
     except ValueError as e:
         raise HTTPException(422, str(e))
+
+
+# ---------------- artificial neural network (ANN) ----------------
+@router.get("/ann/status")
+def ann_status(db: Session = Depends(get_db)):
+    runs = db.query(ANNModelRun).order_by(ANNModelRun.id.desc()).limit(10).all()
+    preds = db.query(ANNPredictionLog).order_by(ANNPredictionLog.id.desc()).limit(15).all()
+    history_runs = [
+        {
+            "id": r.id,
+            "name": r.name,
+            "model_type": r.model_type,
+            "architecture": r.architecture,
+            "train_metrics": r.train_metrics,
+            "test_metrics": r.test_metrics,
+            "runtime_ms": r.runtime_ms,
+            "created_at": r.created_at.isoformat(),
+        }
+        for r in runs
+    ]
+    recent_preds = [
+        {
+            "id": p.id,
+            "predicted_usr": p.predicted_usr,
+            "features": p.features,
+            "model_test_r2": p.model_test_r2,
+            "created_at": p.created_at.isoformat(),
+        }
+        for p in preds
+    ]
+    try:
+        meta = load_ann_metadata()
+        return {"ready": True, "evaluation": meta, "model_runs": history_runs, "recent_predictions": recent_preds}
+    except ANNModelNotReadyError as e:
+        return {"ready": False, "detail": str(e), "model_runs": history_runs, "recent_predictions": recent_preds}
+
+
+@router.post("/ann/train", status_code=201)
+def ann_train(body: ANNTrainRequest, db: Session = Depends(get_db)):
+    cfg = ANNConfig(
+        hidden_layers=tuple(body.hidden_layers),
+        activation=body.activation,
+        solver=body.solver,
+        alpha=body.alpha,
+        learning_rate_init=body.learning_rate_init,
+        max_iter=body.max_iter,
+        test_size=body.test_size,
+        early_stopping=body.early_stopping,
+        seed=body.seed,
+    )
+    try:
+        res = train_ann(cfg, save_artifacts=True)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+    row = ANNModelRun(
+        name=body.name or f"MLPRegressor {body.hidden_layers} ({body.activation})",
+        model_type=res["model_type"],
+        dataset_name=res["dataset"]["dataset_name"],
+        architecture=res["architecture"],
+        train_metrics=res["train_metrics"],
+        test_metrics=res["test_metrics"],
+        runtime_ms=res["runtime_ms"],
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "evaluation": res}
+
+
+@router.post("/ann/predict")
+def ann_predict(body: ANNPredictRequest, db: Session = Depends(get_db)):
+    try:
+        pred = predict_cpu_utilization(body.features)
+    except ANNModelNotReadyError as e:
+        raise HTTPException(503, str(e))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+    log_row = ANNPredictionLog(
+        predicted_usr=pred["predicted_cpu_usr_percent"],
+        features=body.features,
+        model_test_r2=pred["model_test_r2"],
+    )
+    db.add(log_row)
+    db.commit()
+    db.refresh(log_row)
+    return {"id": log_row.id, **pred}

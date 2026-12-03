@@ -84,3 +84,26 @@ class OptimizationCompareRequest(BaseModel):
     population_size: int = Field(default=40, ge=4, le=300)
     iterations: int = Field(default=60, ge=1, le=300)
     seed: int = Field(default=42, ge=0, le=2147483647)
+
+
+class ANNTrainRequest(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=100)
+    hidden_layers: list[int] = Field(default=[64, 32], min_length=1, max_length=4)
+    activation: Literal["relu", "tanh", "logistic"] = "relu"
+    solver: Literal["adam", "lbfgs", "sgd"] = "adam"
+    alpha: float = Field(default=0.001, ge=0.0, le=10.0)
+    learning_rate_init: float = Field(default=0.001, ge=1e-5, le=1.0)
+    max_iter: int = Field(default=200, ge=10, le=1000)
+    test_size: float = Field(default=0.2, ge=0.05, le=0.5)
+    early_stopping: bool = True
+    seed: int = Field(default=42, ge=0, le=2147483647)
+
+    @model_validator(mode="after")
+    def check_layers(self):
+        if any(h < 2 or h > 256 for h in self.hidden_layers):
+            raise ValueError("each hidden layer size must be between 2 and 256")
+        return self
+
+
+class ANNPredictRequest(BaseModel):
+    features: dict[str, float] = Field(default_factory=dict)

@@ -143,3 +143,133 @@ export interface GAOptimizationDetail extends GAOptimizationSummary {
   comparison_metrics: Record<ComparisonAlgo, Metrics>
   comparison_timelines: Record<ComparisonAlgo, Segment[]>
 }
+
+export interface ANNDatasetSummary {
+  dataset_name: string
+  openml_id: number
+  source_url: string
+  original_url: string
+  raw_rows: number
+  clean_rows: number
+  num_features: number
+  features: string[]
+  feature_descriptions: Record<string, string>
+  target: string
+  target_description: string
+  missing_values_before: number
+  missing_values_after: number
+  train_rows?: number
+  test_rows?: number
+  test_size?: number
+  feature_medians: Record<string, number>
+  feature_ranges?: Record<string, { min: number; max: number; median: number }>
+  target_stats?: { min: number; max: number; mean: number; std: number }
+}
+
+export interface ANNMetrics {
+  mae: number
+  mse: number
+  rmse: number
+  r2: number
+}
+
+export interface ANNScatterPoint {
+  actual: number
+  predicted: number
+}
+
+export interface ANNFeatureImportance {
+  feature: string
+  importance: number
+  std: number
+}
+
+export interface ANNEvaluation {
+  model_type: string
+  architecture?: {
+    input_dim: number
+    hidden_layers: number[]
+    output_dim: number
+    activation: string
+    solver: string
+    alpha: number
+    learning_rate_init: number
+    max_iter: number
+    n_iter_completed: number
+    early_stopping: boolean
+    seed: number
+  }
+  config: {
+    hidden_layers: number[]
+    activation: string
+    solver: string
+    alpha: number
+    learning_rate_init: number
+    max_iter: number
+    test_size: number
+    early_stopping: boolean
+    seed: number
+  }
+  n_iter_completed?: number
+  loss_curve: Array<{ epoch: number; loss: number }>
+  runtime_ms: number
+  dataset: ANNDatasetSummary
+  train_metrics: ANNMetrics
+  test_metrics: ANNMetrics
+  scatter_points: ANNScatterPoint[]
+  feature_importance: ANNFeatureImportance[]
+}
+
+export interface ANNModelRunSummary {
+  id: number
+  name: string
+  created_at: string
+  model_type: string
+  architecture: Record<string, unknown>
+  train_metrics: ANNMetrics
+  test_metrics: ANNMetrics
+  runtime_ms: number
+}
+
+export interface ANNPredictionRecord {
+  id: number
+  created_at: string
+  predicted_usr: number
+  features: Record<string, number>
+  model_test_r2: number
+}
+
+export interface ANNStatusResp {
+  ready: boolean
+  detail?: string
+  evaluation?: ANNEvaluation | null
+  model_runs: ANNModelRunSummary[]
+  recent_predictions: ANNPredictionRecord[]
+}
+
+export interface ANNTrainRequest {
+  hidden_layers: number[]
+  activation: 'relu' | 'tanh' | 'logistic'
+  solver: 'adam' | 'lbfgs' | 'sgd'
+  alpha: number
+  learning_rate_init: number
+  max_iter: number
+  test_size: number
+  early_stopping: boolean
+  seed: number
+}
+
+export interface ANNTrainResp {
+  id: number
+  evaluation: ANNEvaluation
+}
+
+export interface ANNPredictResp {
+  id: number
+  predicted_cpu_usr_percent: number
+  raw_prediction: number
+  target: string
+  features_used: Record<string, number>
+  model_test_r2: number
+  model_test_rmse: number
+}
