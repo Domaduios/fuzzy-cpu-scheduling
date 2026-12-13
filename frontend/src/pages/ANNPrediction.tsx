@@ -15,7 +15,8 @@ import {
   YAxis,
 } from 'recharts'
 import { api } from '../services/api'
-import { Card, Empty, ErrorBox, fmt, PageHead, Stat, useToast } from '../components/ui'
+import { useRobot } from '../context/RobotContext'
+import { Card, Empty, ErrorBox, fmt, Stat, useToast } from '../components/ui'
 import type { ANNEvaluation, ANNPredictResp, ANNStatusResp, ANNTrainRequest } from '../types'
 
 const KEY_FEATURES = [
@@ -42,6 +43,7 @@ const LAYER_PRESETS: Record<string, number[]> = {
 
 export default function ANNPrediction() {
   const toast = useToast()
+  const { notifyRobot } = useRobot()
   const [status, setStatus] = useState<ANNStatusResp | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -116,11 +118,13 @@ export default function ANNPrediction() {
       }
       const res = await api.annTrain(body)
       toast('ok', `ANN trained — Test R²=${res.evaluation.test_metrics.r2.toFixed(4)}, RMSE=${res.evaluation.test_metrics.rmse.toFixed(2)}%`)
+      notifyRobot('success', `ANN trained! Test R²=${res.evaluation.test_metrics.r2.toFixed(4)}`)
       await refresh()
     } catch (err) {
       const msg = (err as Error).message
       setError(msg)
       toast('err', msg)
+      notifyRobot('error', msg)
     } finally {
       setTraining(false)
     }
@@ -181,21 +185,34 @@ export default function ANNPrediction() {
 
   return (
     <div>
-      <PageHead
-        title="ANN CPU Utilization Prediction"
-        sub="Supervised Multi-Layer Perceptron (MLPRegressor) trained on the public Delve Computer Activity (cpu_act) dataset — complementary to Fuzzy & Optimization scheduling."
-      />
-
-      <div className="card" style={{ marginBottom: 16, borderLeft: '4px solid var(--accent)' }}>
-        <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-          <Brain size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div className="small">
-            <strong>Module Scope Note:</strong> The <strong>Fuzzy Logic</strong>, <strong>GA</strong>, <strong>PSO</strong>, and <strong>ACO</strong> modules
-            optimize discrete non-preemptive process dispatch order. This <strong>ANN module</strong> solves a distinct supervised regression task: predicting
-            system-wide <strong>CPU user-mode utilization (%)</strong> (<code>usr</code>) from 21 OS kernel activity counters (Delve <code>cpu_act</code>, OpenML ID 197, 8,192 records).
+      <section className="algo-hero pso">
+        <div>
+          <div className="algo-kicker"><Brain size={13} /> NEURAL NETWORK LABORATORY · AI312 CHAPTER 5</div>
+          <h1>ANN CPU Utilization Prediction</h1>
+          <p className="muted" style={{ margin: '0.45rem 0 0.7rem', maxWidth: '64ch' }}>
+            Supervised Multi-Layer Perceptron (<code>MLPRegressor</code>) trained on the public Delve Computer Activity
+            (<code>cpu_act</code>, OpenML #197, 8,192 records) — distinct from discrete process queue optimization.
+          </p>
+          <div className="lab-pipeline">
+            <span className="pipe-step">21 OS Counters</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">StandardScaler (Train Only)</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">Dense 64 (ReLU)</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">Dense 32 (ReLU)</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">usr % Output</span>
           </div>
         </div>
-      </div>
+        <div className="card" style={{ marginBottom: 0, background: 'rgba(6, 10, 20, 0.55)' }}>
+          <strong className="small">Module Scope &amp; Integrity</strong>
+          <p className="small muted" style={{ margin: '0.45rem 0 0' }}>
+            80/20 split (6,553 train / 1,639 unseen test, seed=42). Live retraining and inference require the FastAPI
+            backend; static Vercel mode displays the verified evaluation artifact.
+          </p>
+        </div>
+      </section>
 
       {error && <ErrorBox error={error} />}
       {status?.detail && !ev && <ErrorBox error={status.detail} />}

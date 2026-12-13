@@ -151,7 +151,7 @@ function simulateAlgo(procs: T.ProcessIn[], algorithm: T.Algo): { results: T.Res
   }
 }
 
-const SAMPLE_PROCESSES: T.ProcessIn[] = [
+export const SAMPLE_PROCESSES: T.ProcessIn[] = [
   { pid: 'P1', arrival: 0, burst: 14, importance: 8 },
   { pid: 'P2', arrival: 2, burst: 6, importance: 4 },
   { pid: 'P3', arrival: 4, burst: 10, importance: 9 },

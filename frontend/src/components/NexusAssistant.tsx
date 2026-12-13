@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { HelpCircle, MessageSquare, Sparkles, X } from 'lucide-react'
+import { HelpCircle, MessageSquare, Settings, Sparkles, Volume2, VolumeX, X } from 'lucide-react'
+import { useRobot } from '../context/RobotContext'
 import AIRobot from './AIRobot'
 
 interface QA {
@@ -117,7 +118,9 @@ const CONTEXTS: Array<{ match: (p: string) => boolean; ctx: PageContext }> = [
 
 export default function NexusAssistant() {
   const { pathname } = useLocation()
+  const { settings, updateSettings, bubbleText, clearBubble, notifyRobot } = useRobot()
   const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState<'guide' | 'settings'>('guide')
   const [activeQ, setActiveQ] = useState<number>(0)
 
   const ctx = (CONTEXTS.find((c) => c.match(pathname)) ?? CONTEXTS[CONTEXTS.length - 1]).ctx
@@ -126,40 +129,116 @@ export default function NexusAssistant() {
     setActiveQ(0)
   }, [pathname])
 
-  // Do not float duplicate mini-robot on homepage since Hero already features large NEXUS-7
-  if (pathname === '/') return null
+  if (!settings.enabled) {
+    return (
+      <div className="nexus-dock">
+        <button
+          type="button"
+          className="nexus-fab"
+          onClick={() => updateSettings({ enabled: true })}
+          aria-label="Enable NEXUS-7 Assistant"
+        >
+          <span className="nexus-fab-tag"><Sparkles size={14} /> Wake NEXUS-7</span>
+        </button>
+      </div>
+    )
+  }
 
   return (
     <div className="nexus-dock">
+      {!open && bubbleText && pathname !== '/' && (
+        <div className="nexus-toast-bubble" onClick={clearBubble}>
+          <span>{bubbleText}</span>
+        </div>
+      )}
+
       {open && (
         <aside className="nexus-panel" aria-label="NEXUS-7 Contextual Assistant">
           <div className="nexus-panel-h">
             <div className="row" style={{ gap: '0.45rem' }}>
               <Sparkles size={15} className="cyan-ico" />
-              <strong>NEXUS-7 · {ctx.title}</strong>
+              <strong>NEXUS-7 · {tab === 'settings' ? 'Robot Settings' : ctx.title}</strong>
             </div>
-            <button type="button" className="btn icon sm" aria-label="Close assistant" onClick={() => setOpen(false)}>
-              <X size={15} />
-            </button>
-          </div>
-          <p className="small" style={{ margin: '0 0 0.55rem' }}>{ctx.greeting}</p>
-          <div className="nexus-tip small muted">{ctx.tip}</div>
-          <div className="nexus-qas">
-            {ctx.qas.map((item, idx) => (
+            <div className="row" style={{ gap: '0.25rem' }}>
               <button
-                key={item.q}
                 type="button"
-                className={`nexus-q-btn ${activeQ === idx ? 'on' : ''}`}
-                onClick={() => setActiveQ(idx)}
+                className="btn icon sm"
+                aria-label={settings.soundEnabled ? 'Mute NEXUS-7 sounds' : 'Unmute NEXUS-7 sounds'}
+                onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
+                title={settings.soundEnabled ? 'Mute sound' : 'Unmute sound'}
               >
-                <HelpCircle size={13} /> {item.q}
+                {settings.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
               </button>
-            ))}
-          </div>
-          {ctx.qas[activeQ] && (
-            <div className="nexus-answer small">
-              {ctx.qas[activeQ].a}
+              <button
+                type="button"
+                className={`btn icon sm ${tab === 'settings' ? 'primary' : ''}`}
+                aria-label="Robot settings"
+                onClick={() => setTab((t) => (t === 'guide' ? 'settings' : 'guide'))}
+                title="Robot Settings"
+              >
+                <Settings size={14} />
+              </button>
+              <button type="button" className="btn icon sm" aria-label="Minimize assistant" onClick={() => setOpen(false)}>
+                <X size={14} />
+              </button>
             </div>
+          </div>
+
+          {tab === 'settings' ? (
+            <div className="nexus-settings-body">
+              <label className="row small" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Enable Sound Effects (Web Audio)</span>
+                <input type="checkbox" checked={settings.soundEnabled} onChange={(e) => updateSettings({ soundEnabled: e.target.checked })} />
+              </label>
+              <label className="row small" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Enable Spoken Voice (Local TTS)</span>
+                <input type="checkbox" checked={settings.voiceEnabled} onChange={(e) => updateSettings({ voiceEnabled: e.target.checked })} />
+              </label>
+              <label className="row small" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Playful Attention Reminders</span>
+                <input type="checkbox" checked={settings.attentionEnabled} onChange={(e) => updateSettings({ attentionEnabled: e.target.checked })} />
+              </label>
+              <label className="small">
+                <span>Sound Volume ({Math.round(settings.volume * 100)}%)</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={settings.volume}
+                  onChange={(e) => updateSettings({ volume: Number(e.target.value) })}
+                />
+              </label>
+              <div className="row" style={{ marginTop: '0.35rem' }}>
+                <button type="button" className="btn sm" onClick={() => notifyRobot('greeting', 'NEXUS-7 audio test ready!')}>
+                  Test Sound
+                </button>
+                <button type="button" className="btn sm danger" onClick={() => { setOpen(false); updateSettings({ enabled: false }) }}>
+                  Sleep Robot
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="small" style={{ margin: '0 0 0.55rem' }}>{ctx.greeting}</p>
+              <div className="nexus-tip small muted">{ctx.tip}</div>
+              <div className="nexus-qas">
+                {ctx.qas.map((item, idx) => (
+                  <button
+                    key={item.q}
+                    type="button"
+                    className={`nexus-q-btn ${activeQ === idx ? 'on' : ''}`}
+                    onClick={() => {
+                      setActiveQ(idx)
+                      notifyRobot('click')
+                    }}
+                  >
+                    <HelpCircle size={13} /> {item.q}
+                  </button>
+                ))}
+              </div>
+              {ctx.qas[activeQ] && <div className="nexus-answer small">{ctx.qas[activeQ].a}</div>}
+            </>
           )}
         </aside>
       )}
@@ -167,15 +246,19 @@ export default function NexusAssistant() {
       <button
         type="button"
         className="nexus-fab"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          const next = !open
+          setOpen(next)
+          notifyRobot(next ? 'click' : 'hover')
+        }}
         aria-expanded={open}
         aria-label={open ? 'Minimize NEXUS-7 Assistant' : 'Open NEXUS-7 Assistant'}
       >
         <div className="nexus-fab-bot">
-          <AIRobot compact mood={open ? 'excited' : 'idle'} statusText={open ? 'Assisting' : 'Ask NEXUS-7'} />
+          <AIRobot compact />
         </div>
         <span className="nexus-fab-tag">
-          <MessageSquare size={13} /> {open ? 'Hide Guide' : 'AI Guide'}
+          <MessageSquare size={13} /> {open ? 'Hide Guide' : pathname === '/' ? 'Settings' : 'AI Guide'}
         </span>
       </button>
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2, Play, RotateCcw, Trash2 } from 'lucide-react'
+import { Dna, Loader2, Play, RotateCcw, Trash2 } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -16,6 +16,7 @@ import {
 } from 'recharts'
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import { useRobot } from '../context/RobotContext'
 import Gantt from '../components/Gantt'
 import { Card, Empty, ErrorBox, fmt, PageHead, Stat, useToast } from '../components/ui'
 import type {
@@ -49,6 +50,7 @@ export default function GAOptimization() {
   const procs = useFetch(api.processes)
   const savedRuns = useFetch(api.gaRuns)
   const toast = useToast()
+  const { notifyRobot } = useRobot()
 
   // Configuration state
   const [dataset, setDataset] = useState<'current' | 'sample'>('sample')
@@ -112,10 +114,12 @@ export default function GAOptimization() {
   const startOptimization = async () => {
     if (validationError) {
       setErr(validationError)
+      notifyRobot('error', validationError)
       return
     }
     setBusy(true)
     setErr(null)
+    notifyRobot('processing', `Evolving ${populationSize} GA chromosomes for ${generations} generations...`)
     try {
       const res = await api.runGA({
         dataset,
@@ -134,8 +138,11 @@ export default function GAOptimization() {
       setCompGanttAlg('ga')
       savedRuns.reload()
       toast('ok', `GA Optimization #${res.id} completed (Avg Wait: ${fmt(res.ga_metrics.avg_waiting)})`)
+      notifyRobot('success', `GA converged! Best Avg Wait: ${fmt(res.ga_metrics.avg_waiting)}`)
     } catch (e) {
-      setErr((e as Error).message)
+      const msg = (e as Error).message
+      setErr(msg)
+      notifyRobot('error', msg)
     } finally {
       setBusy(false)
     }
@@ -197,14 +204,45 @@ export default function GAOptimization() {
 
   return (
     <>
-      <PageHead
-        title="Genetic Algorithm Optimization"
-        sub="Permutation-based GA with Order Crossover (OX1), Swap Mutation, and Elitism (AI312 Chapter 3)"
-      >
-        <button className="btn" type="button" onClick={resetDefaults}>
-          <RotateCcw size={16} /> Reset defaults
-        </button>
-      </PageHead>
+      <section className="algo-hero ga">
+        <div>
+          <div className="algo-kicker"><Dna size={13} /> EVOLUTIONARY COMPUTATION · AI312 CHAPTER 3</div>
+          <h1>Genetic Algorithm (GA) Optimization Laboratory</h1>
+          <p className="muted" style={{ margin: '0.45rem 0 0.7rem', maxWidth: '64ch' }}>
+            Evolves a population of <strong>{populationSize} permutation chromosomes</strong> over{' '}
+            <strong>{generations} generations</strong> using Order Crossover (<code>OX1</code>), Swap Mutation (
+            <code>p_m={mutationProb}</code>), and Elitism (<code>E={elitismCount}</code>) to minimize Average Waiting Time.
+          </p>
+          <div className="lab-pipeline">
+            <span className="pipe-step">1. Permutation Pop</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">2. {selectionMethod === 'tournament' ? `Tournament k=${tournamentSize}` : 'Roulette'}</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">3. OX1 Crossover ({crossoverProb})</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">4. Swap + Elitism</span>
+          </div>
+        </div>
+        <div className="card" style={{ marginBottom: 0, background: 'rgba(6, 10, 20, 0.55)' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+            <strong className="small">Evolutionary Telemetry</strong>
+            <div className="row">
+              <span className="badge">{busy ? 'Evolving…' : result ? 'Converged' : 'Ready'}</span>
+              <button className="btn sm" type="button" onClick={resetDefaults}><RotateCcw size={13} /> Reset</button>
+            </div>
+          </div>
+          <div className="small muted">Fitness Mapping: <code>F(x) = 1 / (1 + f(x)) ∈ (0, 1]</code></div>
+          <div className="tour-track" style={{ marginTop: '0.55rem' }}>
+            {(result?.best_chromosome ?? ['P1', 'P5', 'P9', 'P2', 'P7', 'P4']).slice(0, 6).map((pid, idx) => (
+              <span key={`${pid}-${idx}`} className="tour-node">{pid}</span>
+            ))}
+            <span className="small muted">…</span>
+          </div>
+          <div className="small muted">
+            {result ? `Best Avg Wait: ${fmt(result.ga_metrics.avg_waiting)} · F(x) = ${result.best_fitness.toFixed(6)}` : 'Run GA to evolve optimal PID order.'}
+          </div>
+        </div>
+      </section>
 
       {err && <ErrorBox error={err} />}
 

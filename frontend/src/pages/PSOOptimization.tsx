@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2, Play, RotateCcw, Trash2 } from 'lucide-react'
+import { Loader2, Play, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -16,6 +16,7 @@ import {
 } from 'recharts'
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import { useRobot } from '../context/RobotContext'
 import Gantt from '../components/Gantt'
 import { Card, Empty, ErrorBox, fmt, PageHead, Stat, useToast } from '../components/ui'
 import type { ComparisonAlgo, GAObjective, GAOptimizationDetail } from '../types'
@@ -44,6 +45,7 @@ export default function PSOOptimization() {
   const procs = useFetch(api.processes)
   const savedRuns = useFetch(() => api.optRuns('pso'))
   const toast = useToast()
+  const { notifyRobot } = useRobot()
 
   const [dataset, setDataset] = useState<'current' | 'sample'>('sample')
   const [name, setName] = useState('')
@@ -101,10 +103,12 @@ export default function PSOOptimization() {
   const startOptimization = async () => {
     if (validationError) {
       setErr(validationError)
+      notifyRobot('error', validationError)
       return
     }
     setBusy(true)
     setErr(null)
+    notifyRobot('processing', `Updating ${swarmSize} PSO particles across ${iterations} iterations...`)
     try {
       const res = await api.runPSO({
         dataset,
@@ -122,8 +126,11 @@ export default function PSOOptimization() {
       setCompGanttAlg('pso')
       savedRuns.reload()
       toast('ok', `PSO Optimization #${res.id} completed (Avg Wait: ${fmt(res.ga_metrics.avg_waiting)})`)
+      notifyRobot('success', `PSO converged! Best Avg Wait: ${fmt(res.ga_metrics.avg_waiting)}`)
     } catch (e) {
-      setErr((e as Error).message)
+      const msg = (e as Error).message
+      setErr(msg)
+      notifyRobot('error', msg)
     } finally {
       setBusy(false)
     }
@@ -178,14 +185,40 @@ export default function PSOOptimization() {
 
   return (
     <>
-      <PageHead
-        title="Particle Swarm Optimization (PSO)"
-        sub="Random-Key Discrete PSO with Personal/Global Best Memory (AI312 Chapter 4)"
-      >
-        <button className="btn" type="button" onClick={resetDefaults}>
-          <RotateCcw size={16} /> Reset defaults
-        </button>
-      </PageHead>
+      <section className="algo-hero pso">
+        <div>
+          <div className="algo-kicker"><Sparkles size={13} /> SWARM INTELLIGENCE · AI312 CHAPTER 4</div>
+          <h1>Particle Swarm Optimization (PSO) Laboratory</h1>
+          <p className="muted" style={{ margin: '0.45rem 0 0.7rem', maxWidth: '64ch' }}>
+            Swarm of <strong>{swarmSize} particles</strong> navigates <code>[0, 1]^n</code> over{' '}
+            <strong>{iterations} iterations</strong> using Random-Key sorting (<code>argsort</code>) with inertia{' '}
+            <code>ω={inertia}</code>, cognitive <code>c₁={cognitive}</code>, and social <code>c₂={social}</code>.
+          </p>
+          <div className="lab-pipeline">
+            <span className="pipe-step">1. Init x,v ∈ [0,1]ⁿ</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">2. Argsort Keys</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">3. Update p_best &amp; g_best</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">4. Reflect Clip</span>
+          </div>
+        </div>
+        <div className="card" style={{ marginBottom: 0, background: 'rgba(6, 10, 20, 0.55)' }}>
+          <div className="row" style={{ justifyContent: 'space-between', marginBottom: '0.45rem' }}>
+            <strong className="small">Swarm Kinematics</strong>
+            <div className="row">
+              <span className="badge">{busy ? 'Swarming…' : result ? 'Converged' : 'Ready'}</span>
+              <button className="btn sm" type="button" onClick={resetDefaults}><RotateCcw size={13} /> Reset</button>
+            </div>
+          </div>
+          <div className="small muted">Velocity: <code>v ← ωv + c₁r₁(p−x) + c₂r₂(g−x)</code></div>
+          <div className="small muted" style={{ marginTop: '0.35rem' }}>Boundary: <code>clip(x + v, 0, 1), v *= -0.5</code></div>
+          <div className="small" style={{ marginTop: '0.55rem' }}>
+            {result ? `Global Best Avg Wait: ${fmt(result.ga_metrics.avg_waiting)} · Runtime: ${fmt(result.runtime_ms ?? 0, 1)} ms` : 'Start PSO to converge swarm onto optimal schedule.'}
+          </div>
+        </div>
+      </section>
 
       {err && <ErrorBox error={err} />}
 

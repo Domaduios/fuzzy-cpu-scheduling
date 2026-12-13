@@ -102,8 +102,5 @@ Conventional priority = round(importance), higher = higher priority. Utilization
 Fuzzy configuration is read-only in the UI (defined in `fuzzy_engine.py`). No preemption, I/O, multi-core or context-switch modelling.
 Fuzzy scheduling is not guaranteed to beat the baselines; results depend on the workload.
 
-## UI design system
-The frontend follows a design system generated with the ui-ux-pro-max skill (saved in `design-system/fuzzysched/MASTER.md`):
-Minimalism & Swiss style, blue data colours with an amber accent, Fira Sans / Fira Code (loaded from Google Fonts; falls back to system fonts offline).
-Accessibility measures: skip link, visible focus rings, keyboard-sortable table headers with `aria-sort`, 44px touch targets on touch devices,
-`prefers-reduced-motion` support, chart series distinguished by line style and value labels (not colour alone), light/dark themes.
+## UI design system & NEXUS-7 Assistant
+The frontend (**AetherSched AI**) uses a sidebar-free top horizontal navigation bar (`Navbar.tsx`) with an obsidian-neural dark theme (and crisp light-mode toggle), dedicated algorithm laboratories (`/aco`, `/ga`, `/pso`, `/fuzzy`, `/ann`), and the interactive **NEXUS-7** AI companion (`AIRobot.tsx` + `NexusAssistant.tsx`) featuring cursor-tracking optics, Web Audio API sound effects, optional local SpeechSynthesis, playful reminders, and mute/volume/sleep controls. When the FastAPI backend is unreachable, `App.tsx` truthfully displays `Demo Mode` using `localFuzzyBackend.ts` and the verified static ANN evaluation snapshot (`R² = 0.9758`, `RMSE = 2.69%`, `MAE = 1.95%`).

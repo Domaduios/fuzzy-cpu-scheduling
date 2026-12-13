@@ -1,7 +1,8 @@
+import { Cpu } from 'lucide-react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
-import { Card, ErrorBox, Loading, PageHead } from '../components/ui'
+import { Card, ErrorBox, Loading } from '../components/ui'
 import type { FuzzyVar } from '../types'
 
 export const COLORS = ['#2563EB', '#D97706', '#059669', '#DB2777', '#7C3AED']
@@ -26,8 +27,29 @@ export default function FuzzyConfig() {
   const vars: [FuzzyVar, string][] = [[mf.waiting, 'Waiting time (time units)'], [mf.importance, 'Importance (0–10)'], [mf.priority, 'Priority score (0–100)']]
   return (
     <>
-      <PageHead title="Fuzzy System Configuration" sub="Inputs, membership functions, rules and inference settings" />
-      <div className="alert info">Read-only view: {data.note} Nothing here is shown as "saved" because the UI does not change the backend configuration.</div>
+      <section className="algo-hero fuzzy">
+        <div>
+          <div className="algo-kicker"><Cpu size={13} /> MAMDANI FUZZY INFERENCE SYSTEM</div>
+          <h1>Fuzzy Logic Scheduling Laboratory</h1>
+          <p className="muted" style={{ margin: '0.45rem 0 0.7rem', maxWidth: '64ch' }}>
+            Evaluates dynamic <code>waiting_time ∈ [0, 100]</code> and <code>importance ∈ [0, 10]</code> across{' '}
+            <strong>9 monotone IF–THEN rules</strong> at every scheduling clock tick to prevent starvation via aging.
+          </p>
+          <div className="lab-pipeline">
+            <span className="pipe-step">1. Fuzzify Inputs</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">2. 9 Rules (AND = min)</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">3. Aggregate (max)</span>
+            <span className="pipe-arrow">→</span>
+            <span className="pipe-step">4. Centroid (0.5 step)</span>
+          </div>
+        </div>
+        <div className="card" style={{ marginBottom: 0, background: 'rgba(6, 10, 20, 0.55)' }}>
+          <strong className="small">Active Backend Configuration</strong>
+          <p className="small muted" style={{ margin: '0.45rem 0 0' }}>{data.note}</p>
+        </div>
+      </section>
       <div className="grid g2">
         {vars.slice(0, 2).map(([v, u]) => <Card key={v.name} title={`${v.name} (${v.range[0]}–${v.range[1]})`}><MFChart v={v} unit={u} /></Card>)}
       </div>

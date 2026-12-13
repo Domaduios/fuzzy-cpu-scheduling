@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import { RobotProvider } from './context/RobotContext'
 import Navbar from './components/Navbar'
 import NexusAssistant from './components/NexusAssistant'
 import Dashboard from './pages/Dashboard'
@@ -45,7 +46,8 @@ export default function App() {
   }, [])
 
   return (
-    <div className="app-shell">
+    <RobotProvider>
+      <div className="app-shell">
       <a className="skip" href="#main">Skip to content</a>
 
       <div className="ambient-bg" aria-hidden="true">
@@ -88,6 +90,7 @@ export default function App() {
           <span>Fuzzy Mamdani · GA · PSO · ACO · MLPRegressor ANN</span>
         </div>
       </footer>
-    </div>
+      </div>
+    </RobotProvider>
   )
 }
