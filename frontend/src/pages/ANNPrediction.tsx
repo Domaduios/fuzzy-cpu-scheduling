@@ -222,6 +222,25 @@ export default function ANNPrediction() {
             <Stat label="Test MAE" value={`${ev.test_metrics.mae.toFixed(2)}%`} sub={`${ev.architecture?.n_iter_completed ?? ev.n_iter_completed ?? ev.loss_curve.length} epochs (${fmt(ev.runtime_ms / 1000, 1)}s)`} />
           </div>
 
+          <div className="grid g4" style={{ marginBottom: 16 }}>
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div className="small muted"><strong>MAE</strong> (Mean Absolute Error)</div>
+              <div className="small" style={{ marginTop: 4 }}>Average absolute percentage-point gap |y − ŷ| across all 1,639 unseen test records.</div>
+            </div>
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div className="small muted"><strong>MSE</strong> (Mean Squared Error)</div>
+              <div className="small" style={{ marginTop: 4 }}>Squared error average penalizing large prediction outliers during Adam backpropagation.</div>
+            </div>
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div className="small muted"><strong>RMSE</strong> (Root MSE)</div>
+              <div className="small" style={{ marginTop: 4 }}>Square root of MSE expressed directly in CPU utilization % units ({ev.test_metrics.rmse.toFixed(2)}% on test).</div>
+            </div>
+            <div className="card" style={{ marginBottom: 0 }}>
+              <div className="small muted"><strong>R²</strong> (Determination)</div>
+              <div className="small" style={{ marginTop: 4 }}>Proportion of target variance explained by the MLPRegressor ({ev.test_metrics.r2.toFixed(4)} on unseen test).</div>
+            </div>
+          </div>
+
           <div className="grid two" style={{ marginBottom: 16 }}>
             <Card title="1. Train / Retrain MLPRegressor">
               <form onSubmit={handleTrain} className="grid" style={{ gap: 10 }}>
@@ -337,7 +356,7 @@ export default function ANNPrediction() {
                       <XAxis dataKey="epoch" tick={{ fontSize: 11 }} label={{ value: 'Epoch', position: 'insideBottom', offset: -4, fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip />
-                      <Line type="monotone" dataKey="loss" stroke="#2563eb" strokeWidth={2} dot={false} name="Training Loss" />
+                      <Line type="monotone" dataKey="loss" stroke="#2563eb" strokeWidth={2} dot={false} name="Training Loss" isAnimationActive={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -353,7 +372,7 @@ export default function ANNPrediction() {
                     <YAxis type="number" dataKey="predicted" name="Predicted (%)" domain={[0, 100]} tick={{ fontSize: 11 }} />
                     <Tooltip cursor={{ strokeDasharray: '3 3' }} />
                     <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 100, y: 100 }]} stroke="#ef4444" strokeDasharray="4 4" />
-                    <Scatter name="Test Samples" data={ev.scatter_points} fill="#0d9488" fillOpacity={0.65} />
+                    <Scatter name="Test Samples" data={ev.scatter_points} fill="#0d9488" fillOpacity={0.65} isAnimationActive={false} />
                   </ScatterChart>
                 </ResponsiveContainer>
               </div>
@@ -369,7 +388,7 @@ export default function ANNPrediction() {
                     <XAxis type="number" tick={{ fontSize: 11 }} />
                     <YAxis type="category" dataKey="feature" tick={{ fontSize: 11 }} width={70} />
                     <Tooltip />
-                    <Bar dataKey="importance" fill="#6366f1" radius={[0, 4, 4, 0]} name="R² Drop" />
+                    <Bar dataKey="importance" fill="#6366f1" radius={[0, 4, 4, 0]} name="R² Drop" isAnimationActive={false} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

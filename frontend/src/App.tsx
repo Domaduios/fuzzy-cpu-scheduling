@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
-import { BarChart3, BookOpen, Brain, Bug, Cpu, Dna, GitCompare, History, LayoutDashboard, ListChecks, Moon, Play, Sparkles, Sun, Table2, Menu } from 'lucide-react'
-import { api } from './services/api'
+import { Route, Routes, useLocation } from 'react-router-dom'
+import Navbar from './components/Navbar'
+import NexusAssistant from './components/NexusAssistant'
 import Dashboard from './pages/Dashboard'
 import Processes from './pages/Processes'
 import FuzzyConfig from './pages/FuzzyConfig'
@@ -16,56 +16,78 @@ import ANNPrediction from './pages/ANNPrediction'
 import Learn from './pages/Learn'
 import HistoryPage from './pages/History'
 
-const nav = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard }, { to: '/processes', label: 'Processes', icon: Table2 },
-  { to: '/fuzzy', label: 'Fuzzy System', icon: Cpu }, { to: '/run', label: 'Run Simulation', icon: Play },
-  { to: '/ga', label: 'GA Optimization', icon: Dna },
-  { to: '/pso', label: 'PSO Optimization', icon: Sparkles },
-  { to: '/aco', label: 'ACO Optimization', icon: Bug },
-  { to: '/opt-compare', label: 'GA vs PSO vs ACO', icon: BarChart3 },
-  { to: '/ann', label: 'ANN Prediction', icon: Brain },
-  { to: '/results', label: 'Results', icon: ListChecks }, { to: '/compare', label: 'Comparison', icon: GitCompare },
-  { to: '/learn', label: 'Learn Fuzzy Logic', icon: BookOpen }, { to: '/history', label: 'History & Reports', icon: History },
-]
-
 export default function App() {
-  const [theme, setTheme] = useState<string>(() => localStorage.getItem('theme') ?? 'light')
+  const { pathname } = useLocation()
+  const [theme, setTheme] = useState<string>(() => localStorage.getItem('theme') ?? 'dark')
   const [online, setOnline] = useState<boolean | null>(null)
-  const [open, setOpen] = useState(false)
-  useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [])
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('theme', theme) }, [theme])
-  useEffect(() => { const ping = () => api.health().then(() => setOnline(true)).catch(() => setOnline(false)); ping(); const t = setInterval(ping, 10000); return () => clearInterval(t) }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api'
+    const ping = async () => {
+      try {
+        const ctrl = new AbortController()
+        const timer = setTimeout(() => ctrl.abort(), 2200)
+        const res = await fetch(`${apiBase}/health`, { signal: ctrl.signal })
+        clearTimeout(timer)
+        setOnline(res.ok)
+      } catch {
+        setOnline(false)
+      }
+    }
+    ping()
+    const t = setInterval(ping, 10000)
+    return () => clearInterval(t)
+  }, [])
+
   return (
-    <div className="shell">
+    <div className="app-shell">
       <a className="skip" href="#main">Skip to content</a>
-      <div className={`scrim ${open ? 'show' : ''}`} onClick={() => setOpen(false)} aria-hidden="true" />
-      <aside className={`side ${open ? 'open' : ''}`}>
-        <div className="brand"><Cpu size={22} /><span>FuzzySched</span></div>
-        <nav aria-label="Main">{nav.map(n => <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setOpen(false)}><n.icon size={17} />{n.label}</NavLink>)}</nav>
-        <p className="side-foot small">AI312 · Fuzzy Systems<br />Mini Project 7</p>
-      </aside>
-      <div className="main">
-        <header className="top">
-          <button className="btn icon menu-btn" aria-label="Open navigation menu" aria-expanded={open} onClick={() => setOpen(o => !o)}><Menu size={18} /></button>
-          <span className={`dot ${online === null ? '' : online ? 'on' : 'off'}`} aria-hidden="true" />
-          <span className="small muted" role="status">{online === null ? 'Checking backend…' : online ? 'Backend connected' : 'Backend offline'}</span>
-          <span className="grow" />
-          <button className="btn icon" aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'} onClick={() => setTheme(t => (t === 'light' ? 'dark' : 'light'))}>{theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}</button>
-        </header>
-        <main id="main" className="content" tabIndex={-1}>
+
+      <div className="ambient-bg" aria-hidden="true">
+        <div className="orb orb-1" />
+        <div className="orb orb-2" />
+        <div className="grid-mesh" />
+      </div>
+
+      <Navbar
+        online={online}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+      />
+
+      <main id="main" className="app-main" tabIndex={-1}>
+        <div key={pathname} className="page-enter">
           <Routes>
-            <Route path="/" element={<Dashboard />} /><Route path="/processes" element={<Processes />} />
-            <Route path="/fuzzy" element={<FuzzyConfig />} /><Route path="/run" element={<RunSim />} />
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/processes" element={<Processes />} />
+            <Route path="/fuzzy" element={<FuzzyConfig />} />
+            <Route path="/run" element={<RunSim />} />
             <Route path="/ga" element={<GAOptimization />} />
             <Route path="/pso" element={<PSOOptimization />} />
             <Route path="/aco" element={<ACOOptimization />} />
             <Route path="/opt-compare" element={<OptimizeCompare />} />
             <Route path="/ann" element={<ANNPrediction />} />
-            <Route path="/results/:id?" element={<Results />} /><Route path="/compare/:id?" element={<Comparison />} />
-            <Route path="/learn" element={<Learn />} /><Route path="/history" element={<HistoryPage />} />
+            <Route path="/results/:id?" element={<Results />} />
+            <Route path="/compare/:id?" element={<Comparison />} />
+            <Route path="/learn" element={<Learn />} />
+            <Route path="/history" element={<HistoryPage />} />
           </Routes>
-        </main>
-      </div>
+        </div>
+      </main>
+
+      <NexusAssistant />
+
+      <footer className="app-footer">
+        <div className="footer-inner">
+          <span>AetherSched AI · AI312 Computational Intelligence (Fall 2026)</span>
+          <span>Fuzzy Mamdani · GA · PSO · ACO · MLPRegressor ANN</span>
+        </div>
+      </footer>
     </div>
   )
 }
