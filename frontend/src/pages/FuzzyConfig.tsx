@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { Cpu } from 'lucide-react'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import { nexusStore } from '../nexus/context'
 import { Card, ErrorBox, Loading } from '../components/ui'
 import type { FuzzyVar } from '../types'
 
@@ -21,6 +23,13 @@ export function MFChart({ v, unit }: { v: FuzzyVar; unit: string }) {
 
 export default function FuzzyConfig() {
   const { data, error, loading, reload } = useFetch(api.fuzzyConfig)
+  useEffect(() => {
+    nexusStore.setPage({
+      page: 'fuzzy',
+      title: 'Mamdani Fuzzy Logic Laboratory',
+      params: { rules: 9, implication: 'min', aggregation: 'max', defuzzification: 'centroid' },
+    })
+  }, [])
   if (loading) return <Loading />
   if (error || !data) return <ErrorBox error={error ?? 'No data'} retry={reload} />
   const mf = data.membership_functions

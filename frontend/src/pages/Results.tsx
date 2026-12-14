@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { FileJson, FileSpreadsheet } from 'lucide-react'
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import { nexusStore } from '../nexus/context'
 import Gantt from '../components/Gantt'
 import { Card, Empty, ErrorBox, fmt, Loading, PageHead, Stat } from '../components/ui'
 import { ALGO_LABEL, type Algo, type ResultRow } from '../types'
@@ -31,6 +32,9 @@ function ResultsView({ id }: { id: number }) {
   const res = useFetch(() => api.results(id, a), [id, a])
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ k: keyof ResultRow; dir: 1 | -1 }>({ k: 'exec_order', dir: 1 })
+  useEffect(() => {
+    nexusStore.setPage({ page: 'results', title: `Simulation #${id} Results`, params: { run_id: id, algorithm: a } })
+  }, [id, a])
   const rows = useMemo(() => (res.data?.results ?? []).filter(r => r.pid.toLowerCase().includes(q.toLowerCase()))
     .sort((x, y) => (x[sort.k] > y[sort.k] ? 1 : x[sort.k] < y[sort.k] ? -1 : 0) * sort.dir), [res.data, q, sort])
   if (run.loading) return <Loading />

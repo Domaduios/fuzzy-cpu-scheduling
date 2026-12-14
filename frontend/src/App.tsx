@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { RobotProvider } from './context/RobotContext'
+import { nexusStore } from './nexus/context'
 import Navbar from './components/Navbar'
 import NexusAssistant from './components/NexusAssistant'
 import Dashboard from './pages/Dashboard'
@@ -21,6 +22,14 @@ export default function App() {
   const { pathname } = useLocation()
   const [theme, setTheme] = useState<string>(() => localStorage.getItem('theme') ?? 'dark')
   const [online, setOnline] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    nexusStore.setRoute(pathname)
+  }, [pathname])
+
+  useEffect(() => {
+    if (online !== null) nexusStore.demoMode = !online
+  }, [online])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme

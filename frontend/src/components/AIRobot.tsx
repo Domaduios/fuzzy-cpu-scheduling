@@ -93,11 +93,31 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
     if (!compact) notifyRobot('hover')
   }
 
-  const active = hovered || effectiveMood === 'greeting' || effectiveMood === 'excited' || effectiveMood === 'success'
+  const active =
+    hovered ||
+    effectiveMood === 'greeting' ||
+    effectiveMood === 'excited' ||
+    effectiveMood === 'success' ||
+    effectiveMood === 'happy' ||
+    effectiveMood === 'celebrating'
   const isError = effectiveMood === 'error'
-  const isProcessing = effectiveMood === 'processing'
+  const isWarning = effectiveMood === 'warning'
+  const isProcessing = effectiveMood === 'processing' || effectiveMood === 'thinking'
+  const isListening = effectiveMood === 'listening'
+  const isSpeaking = effectiveMood === 'speaking'
+  const isCurious = effectiveMood === 'curious'
+  const isConfused = effectiveMood === 'confused' || effectiveMood === 'waiting'
   const isAttention = effectiveMood === 'attention'
-  const eyeColor = isError ? '#F87171' : effectiveMood === 'success' ? '#34D399' : isProcessing ? '#F59E0B' : '#38BDF8'
+
+  const eyeColor =
+    isError ? '#F87171'
+    : isWarning ? '#F59E0B'
+    : effectiveMood === 'success' || effectiveMood === 'celebrating' || effectiveMood === 'happy' ? '#34D399'
+    : effectiveMood === 'thinking' ? '#A78BFA'
+    : isProcessing ? '#F59E0B'
+    : isListening ? '#2DD4BF'
+    : isConfused ? '#FBBF24'
+    : '#38BDF8'
   const label = statusText ?? STATUS_MESSAGES[msgIdx]
 
   if (compact) {
@@ -129,10 +149,25 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
                   <line x1="36" y1="47" x2="45" y2="47" stroke={eyeColor} strokeWidth="3" strokeLinecap="round" />
                   <line x1="55" y1="47" x2="64" y2="47" stroke={eyeColor} strokeWidth="3" strokeLinecap="round" />
                 </>
-              ) : isError ? (
+              ) : isError || isWarning ? (
                 <>
                   <path d="M36 44 L44 50 M44 44 L36 50" stroke={eyeColor} strokeWidth="2.8" strokeLinecap="round" />
                   <path d="M56 44 L64 50 M64 44 L56 50" stroke={eyeColor} strokeWidth="2.8" strokeLinecap="round" />
+                </>
+              ) : isProcessing ? (
+                <>
+                  <circle cx="40.5" cy="47" r="4.5" fill="none" stroke={eyeColor} strokeWidth="2.4" strokeDasharray="8 4" />
+                  <circle cx="59.5" cy="47" r="4.5" fill="none" stroke={eyeColor} strokeWidth="2.4" strokeDasharray="8 4" />
+                </>
+              ) : isConfused ? (
+                <>
+                  <circle cx="40.5" cy="46" r="4.8" fill={eyeColor} />
+                  <line x1="55" y1="48" x2="64" y2="46" stroke={eyeColor} strokeWidth="3" strokeLinecap="round" />
+                </>
+              ) : isCurious ? (
+                <>
+                  <circle cx="40.5" cy="46" r="5" fill={eyeColor} />
+                  <circle cx="59.5" cy="48" r="3.6" fill={eyeColor} />
                 </>
               ) : active ? (
                 <>
@@ -141,12 +176,25 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
                 </>
               ) : (
                 <>
-                  <circle cx="40.5" cy="47" r="4.5" fill={eyeColor} />
-                  <circle cx="59.5" cy="47" r="4.5" fill={eyeColor} />
+                  <circle cx="40.5" cy="47" r={isListening ? 5.2 : 4.5} fill={eyeColor} />
+                  <circle cx="59.5" cy="47" r={isListening ? 5.2 : 4.5} fill={eyeColor} />
                 </>
               )}
             </g>
-            <path d="M43 57 Q50 61 57 57" fill="none" stroke={eyeColor} strokeWidth="2" strokeLinecap="round" opacity="0.85" />
+            <path
+              d={
+                isError || isWarning
+                  ? 'M43 60 Q50 56 57 60'
+                  : isSpeaking
+                  ? 'M42 58 Q46 54 50 58 T58 58'
+                  : 'M43 57 Q50 61 57 57'
+              }
+              fill="none"
+              stroke={eyeColor}
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
           </g>
         </svg>
       </div>
@@ -206,7 +254,7 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
           <path d="M114 234 L166 234 L156 247 L124 247 Z" fill="#0F172A" stroke={eyeColor} strokeWidth="1.5" />
 
           {/* Left Articulated Arm */}
-          <g className={`robot-arm-left ${effectiveMood === 'greeting' || effectiveMood === 'success' || isAttention ? 'waving' : ''}`}>
+          <g className={`robot-arm-left ${effectiveMood === 'greeting' || effectiveMood === 'success' || effectiveMood === 'celebrating' || isAttention ? 'waving' : ''}`}>
             <rect x="44" y="150" width="24" height="54" rx="12" fill="url(#rbShell)" stroke="#334155" strokeWidth="2" />
             <circle cx="56" cy="160" r="5.5" fill={eyeColor} opacity="0.9" />
             <circle cx="56" cy="204" r="9" fill="#0F172A" stroke={eyeColor} strokeWidth="1.8" />
@@ -272,7 +320,7 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
                   <line x1="102" y1="82" x2="124" y2="82" stroke={eyeColor} strokeWidth="3.8" strokeLinecap="round" />
                   <line x1="156" y1="82" x2="178" y2="82" stroke={eyeColor} strokeWidth="3.8" strokeLinecap="round" />
                 </>
-              ) : isError ? (
+              ) : isError || isWarning ? (
                 <>
                   <path d="M104 74 L122 90 M122 74 L104 90" stroke={eyeColor} strokeWidth="4" strokeLinecap="round" />
                   <path d="M158 74 L176 90 M176 74 L158 90" stroke={eyeColor} strokeWidth="4" strokeLinecap="round" />
@@ -282,6 +330,16 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
                   <circle cx="113" cy="82" r="10" fill="none" stroke={eyeColor} strokeWidth="3.2" strokeDasharray="18 8" />
                   <circle cx="167" cy="82" r="10" fill="none" stroke={eyeColor} strokeWidth="3.2" strokeDasharray="18 8" />
                 </>
+              ) : isConfused ? (
+                <>
+                  <rect x="103" y="70" width="20" height="24" rx="10" fill={eyeColor} />
+                  <line x1="156" y1="84" x2="178" y2="79" stroke={eyeColor} strokeWidth="4" strokeLinecap="round" />
+                </>
+              ) : isCurious ? (
+                <>
+                  <rect x="102" y="68" width="22" height="26" rx="11" fill={eyeColor} />
+                  <rect x="158" y="73" width="18" height="20" rx="9" fill={eyeColor} />
+                </>
               ) : active ? (
                 <>
                   <path d="M102 86 Q113 71 124 86" fill="none" stroke={eyeColor} strokeWidth="4.4" strokeLinecap="round" />
@@ -289,8 +347,8 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
                 </>
               ) : (
                 <>
-                  <rect x="103" y="70" width="20" height="24" rx="10" fill={eyeColor} />
-                  <rect x="157" y="70" width="20" height="24" rx="10" fill={eyeColor} />
+                  <rect x="103" y="70" width={isListening ? 22 : 20} height={isListening ? 26 : 24} rx="10" fill={eyeColor} />
+                  <rect x="157" y="70" width={isListening ? 22 : 20} height={isListening ? 26 : 24} rx="10" fill={eyeColor} />
                   <circle cx="109" cy="77" r="4" fill="#E0F2FE" />
                   <circle cx="163" cy="77" r="4" fill="#E0F2FE" />
                 </>
@@ -300,8 +358,12 @@ export default function AIRobot({ mood: propMood, statusText, compact = false, o
             {/* Mouth Expression */}
             <path
               d={
-                isError
+                isError || isWarning
                   ? 'M126 105 Q140 97 154 105'
+                  : isSpeaking
+                  ? 'M122 100 Q131 94 140 100 T158 100'
+                  : isConfused
+                  ? 'M130 102 L150 100'
                   : active
                   ? 'M125 99 Q140 109 155 99'
                   : 'M130 101 Q140 105 150 101'

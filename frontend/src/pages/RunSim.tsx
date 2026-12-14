@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, Play } from 'lucide-react'
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
+import { nexusStore } from '../nexus/context'
 import { Card, ErrorBox, fmt, PageHead, useToast } from '../components/ui'
 import { ALGO_LABEL, type Algo, type RunSummary } from '../types'
 
@@ -23,10 +24,34 @@ export default function RunSim() {
   const toast = useToast()
   const count = dataset === 'sample' ? 12 : procs.data?.length ?? 0
 
+  useEffect(() => {
+    nexusStore.setPage({ page: 'run', title: 'Run Classical / Fuzzy Simulation', params: { algo, dataset, process_count: count } })
+  }, [algo, dataset, count])
+
   const run = async () => {
     setBusy(true); setErr(null); setDone(null)
-    try { const r = await api.run(algo, dataset, name); setDone(r); toast('ok', `Simulation #${r.id} completed and saved`) }
-    catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+    nexusStore.recordRunStart(algo)
+    try {
+      const r = await api.run(algo, dataset, name)
+      setDone(r)
+      nexusStore.recordResult({
+        algo: r.selected_algorithm,
+        config: { dataset, process_count: count },
+        avgWait: r.metrics[r.selected_algorithm].avg_waiting,
+        avgTurnaround: r.metrics[r.selected_algorithm].avg_turnaround,
+        makespan: r.metrics[r.selected_algorithm].makespan,
+        baselines: {
+          fcfs: r.metrics.fcfs?.avg_waiting,
+          priority: r.metrics.priority?.avg_waiting,
+          fuzzy: r.metrics.fuzzy?.avg_waiting,
+        },
+      })
+      toast('ok', `Simulation #${r.id} completed and saved`)
+    } catch (e) {
+      const msg = (e as Error).message
+      setErr(msg)
+      nexusStore.recordError(msg)
+    } finally { setBusy(false) }
   }
   return (
     <>

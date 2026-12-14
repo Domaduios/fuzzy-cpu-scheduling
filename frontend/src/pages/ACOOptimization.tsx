@@ -18,6 +18,7 @@ import { api } from '../services/api'
 import { SAMPLE_PROCESSES } from '../services/localFuzzyBackend'
 import { useFetch } from '../hooks/useFetch'
 import { useRobot } from '../context/RobotContext'
+import { nexusStore } from '../nexus/context'
 import Gantt from '../components/Gantt'
 import { Card, Empty, ErrorBox, fmt, Stat, useToast } from '../components/ui'
 import type { ComparisonAlgo, GAObjective, GAOptimizationDetail } from '../types'
@@ -64,6 +65,24 @@ export default function ACOOptimization() {
   const [result, setResult] = useState<GAOptimizationDetail | null>(null)
   const [playbackGen, setPlaybackGen] = useState(0)
   const [compGanttAlg, setCompGanttAlg] = useState<ComparisonAlgo>('aco')
+
+  useEffect(() => {
+    nexusStore.setPage({
+      page: 'aco',
+      title: 'Ant Colony Optimization (ACO)',
+      params: {
+        dataset,
+        numAnts,
+        iterations,
+        alpha,
+        beta,
+        evaporationRate,
+        depositStrength,
+        objective,
+        seed,
+      },
+    })
+  }, [dataset, numAnts, iterations, alpha, beta, evaporationRate, depositStrength, objective, seed])
 
   const activeProcs = useMemo(
     () => (dataset === 'sample' ? SAMPLE_PROCESSES : procs.data ?? []),
@@ -127,11 +146,13 @@ export default function ACOOptimization() {
   const startOptimization = async () => {
     if (validationError) {
       setErr(validationError)
+      nexusStore.recordError(validationError)
       notifyRobot('error', validationError)
       return
     }
     setBusy(true)
     setErr(null)
+    nexusStore.recordRunStart('aco')
     notifyRobot('processing', `Dispatching ${numAnts} ants across ${iterations} iterations...`)
     try {
       const res = await api.runACO({
@@ -149,11 +170,26 @@ export default function ACOOptimization() {
       setResult(res)
       setCompGanttAlg('aco')
       savedRuns.reload()
+      nexusStore.recordResult({
+        algo: 'aco',
+        config: { num_ants: numAnts, iterations, alpha, beta, evaporation_rate: evaporationRate, deposit_strength: depositStrength, seed },
+        avgWait: res.ga_metrics.avg_waiting,
+        avgTurnaround: res.ga_metrics.avg_turnaround,
+        fitness: res.best_fitness,
+        makespan: res.ga_metrics.makespan,
+        runtimeMs: res.runtime_ms,
+        baselines: {
+          fcfs: res.comparison_metrics?.fcfs?.avg_waiting,
+          priority: res.comparison_metrics?.priority?.avg_waiting,
+          fuzzy: res.comparison_metrics?.fuzzy?.avg_waiting,
+        },
+      })
       toast('ok', `ACO Optimization #${res.id} completed (Avg Wait: ${fmt(res.ga_metrics.avg_waiting)})`)
       notifyRobot('success', `ACO converged! Best Avg Wait: ${fmt(res.ga_metrics.avg_waiting)}`)
     } catch (e) {
       const msg = (e as Error).message
       setErr(msg)
+      nexusStore.recordError(msg)
       notifyRobot('error', msg)
     } finally {
       setBusy(false)

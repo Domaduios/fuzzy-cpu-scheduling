@@ -17,6 +17,7 @@ import {
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
 import { useRobot } from '../context/RobotContext'
+import { nexusStore } from '../nexus/context'
 import Gantt from '../components/Gantt'
 import { Card, Empty, ErrorBox, fmt, PageHead, Stat, useToast } from '../components/ui'
 import type { ComparisonAlgo, GAObjective, GAOptimizationDetail } from '../types'
@@ -64,6 +65,24 @@ export default function PSOOptimization() {
   const [playbackGen, setPlaybackGen] = useState(0)
   const [compGanttAlg, setCompGanttAlg] = useState<ComparisonAlgo>('pso')
 
+  useEffect(() => {
+    nexusStore.setPage({
+      page: 'pso',
+      title: 'Particle Swarm Optimization (PSO)',
+      params: {
+        dataset,
+        swarmSize,
+        iterations,
+        inertia,
+        cognitive,
+        social,
+        vMax,
+        objective,
+        seed,
+      },
+    })
+  }, [dataset, swarmSize, iterations, inertia, cognitive, social, vMax, objective, seed])
+
   const processCount = dataset === 'sample' ? 12 : procs.data?.length ?? 0
 
   const validationError = useMemo(() => {
@@ -103,11 +122,13 @@ export default function PSOOptimization() {
   const startOptimization = async () => {
     if (validationError) {
       setErr(validationError)
+      nexusStore.recordError(validationError)
       notifyRobot('error', validationError)
       return
     }
     setBusy(true)
     setErr(null)
+    nexusStore.recordRunStart('pso')
     notifyRobot('processing', `Updating ${swarmSize} PSO particles across ${iterations} iterations...`)
     try {
       const res = await api.runPSO({
@@ -125,11 +146,26 @@ export default function PSOOptimization() {
       setResult(res)
       setCompGanttAlg('pso')
       savedRuns.reload()
+      nexusStore.recordResult({
+        algo: 'pso',
+        config: { swarm_size: swarmSize, iterations, inertia, cognitive, social, v_max: vMax, seed },
+        avgWait: res.ga_metrics.avg_waiting,
+        avgTurnaround: res.ga_metrics.avg_turnaround,
+        fitness: res.best_fitness,
+        makespan: res.ga_metrics.makespan,
+        runtimeMs: res.runtime_ms,
+        baselines: {
+          fcfs: res.comparison_metrics?.fcfs?.avg_waiting,
+          priority: res.comparison_metrics?.priority?.avg_waiting,
+          fuzzy: res.comparison_metrics?.fuzzy?.avg_waiting,
+        },
+      })
       toast('ok', `PSO Optimization #${res.id} completed (Avg Wait: ${fmt(res.ga_metrics.avg_waiting)})`)
       notifyRobot('success', `PSO converged! Best Avg Wait: ${fmt(res.ga_metrics.avg_waiting)}`)
     } catch (e) {
       const msg = (e as Error).message
       setErr(msg)
+      nexusStore.recordError(msg)
       notifyRobot('error', msg)
     } finally {
       setBusy(false)

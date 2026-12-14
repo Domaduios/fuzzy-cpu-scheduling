@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     student_id: str = "[INSERT STUDENT ID]"
     max_csv_bytes: int = 200_000
     max_csv_rows: int = 500
+    # NEXUS-7 AI provider (server-side only; all optional). See README "NEXUS-7 AI".
+    nexus_ai_provider: str = "gemini"            # gemini | openai_compatible
+    gemini_api_key: str = ""
+    nexus_gemini_model: str = "gemini-2.0-flash"
+    nexus_openai_base_url: str = ""
+    nexus_openai_api_key: str = ""
+    nexus_openai_model: str = ""
 
 
 settings = Settings()

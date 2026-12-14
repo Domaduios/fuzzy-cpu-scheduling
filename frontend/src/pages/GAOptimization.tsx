@@ -17,6 +17,7 @@ import {
 import { api } from '../services/api'
 import { useFetch } from '../hooks/useFetch'
 import { useRobot } from '../context/RobotContext'
+import { nexusStore } from '../nexus/context'
 import Gantt from '../components/Gantt'
 import { Card, Empty, ErrorBox, fmt, PageHead, Stat, useToast } from '../components/ui'
 import type {
@@ -64,6 +65,25 @@ export default function GAOptimization() {
   const [tournamentSize, setTournamentSize] = useState(3)
   const [objective, setObjective] = useState<GAObjective>('avg_waiting')
   const [seed, setSeed] = useState(42)
+
+  useEffect(() => {
+    nexusStore.setPage({
+      page: 'ga',
+      title: 'Genetic Algorithm (GA)',
+      params: {
+        dataset,
+        populationSize,
+        generations,
+        crossoverProb,
+        mutationProb,
+        elitismCount,
+        selectionMethod,
+        tournamentSize,
+        objective,
+        seed,
+      },
+    })
+  }, [dataset, populationSize, generations, crossoverProb, mutationProb, elitismCount, selectionMethod, tournamentSize, objective, seed])
 
   // Execution & result state
   const [busy, setBusy] = useState(false)
@@ -114,11 +134,13 @@ export default function GAOptimization() {
   const startOptimization = async () => {
     if (validationError) {
       setErr(validationError)
+      nexusStore.recordError(validationError)
       notifyRobot('error', validationError)
       return
     }
     setBusy(true)
     setErr(null)
+    nexusStore.recordRunStart('ga')
     notifyRobot('processing', `Evolving ${populationSize} GA chromosomes for ${generations} generations...`)
     try {
       const res = await api.runGA({
@@ -137,11 +159,26 @@ export default function GAOptimization() {
       setResult(res)
       setCompGanttAlg('ga')
       savedRuns.reload()
+      nexusStore.recordResult({
+        algo: 'ga',
+        config: { population_size: populationSize, generations, crossover_prob: crossoverProb, mutation_prob: mutationProb, elitism_count: elitismCount, seed },
+        avgWait: res.ga_metrics.avg_waiting,
+        avgTurnaround: res.ga_metrics.avg_turnaround,
+        fitness: res.best_fitness,
+        makespan: res.ga_metrics.makespan,
+        runtimeMs: res.runtime_ms,
+        baselines: {
+          fcfs: res.comparison_metrics?.fcfs?.avg_waiting,
+          priority: res.comparison_metrics?.priority?.avg_waiting,
+          fuzzy: res.comparison_metrics?.fuzzy?.avg_waiting,
+        },
+      })
       toast('ok', `GA Optimization #${res.id} completed (Avg Wait: ${fmt(res.ga_metrics.avg_waiting)})`)
       notifyRobot('success', `GA converged! Best Avg Wait: ${fmt(res.ga_metrics.avg_waiting)}`)
     } catch (e) {
       const msg = (e as Error).message
       setErr(msg)
+      nexusStore.recordError(msg)
       notifyRobot('error', msg)
     } finally {
       setBusy(false)

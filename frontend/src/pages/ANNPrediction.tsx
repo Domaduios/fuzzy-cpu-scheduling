@@ -16,6 +16,7 @@ import {
 } from 'recharts'
 import { api } from '../services/api'
 import { useRobot } from '../context/RobotContext'
+import { nexusStore } from '../nexus/context'
 import { Card, Empty, ErrorBox, fmt, Stat, useToast } from '../components/ui'
 import type { ANNEvaluation, ANNPredictResp, ANNStatusResp, ANNTrainRequest } from '../types'
 
@@ -88,6 +89,24 @@ export default function ANNPrediction() {
     refresh()
   }, [])
 
+  useEffect(() => {
+    nexusStore.setPage({
+      page: 'ann',
+      title: 'ANN CPU Utilization Prediction',
+      params: {
+        layers: layerPreset,
+        activation,
+        solver,
+        alpha,
+        lr,
+        max_iter: maxIter,
+        test_size: testSize,
+        early_stopping: earlyStopping,
+        seed,
+      },
+    })
+  }, [layerPreset, activation, solver, alpha, lr, maxIter, testSize, earlyStopping, seed])
+
   const ev: ANNEvaluation | null | undefined = status?.evaluation
 
   const lossData = useMemo(
@@ -104,6 +123,7 @@ export default function ANNPrediction() {
     e.preventDefault()
     setTraining(true)
     setError(null)
+    nexusStore.recordRunStart('ann')
     try {
       const body: ANNTrainRequest = {
         hidden_layers: LAYER_PRESETS[layerPreset] ?? [64, 32],
@@ -123,6 +143,7 @@ export default function ANNPrediction() {
     } catch (err) {
       const msg = (err as Error).message
       setError(msg)
+      nexusStore.recordError(msg)
       toast('err', msg)
       notifyRobot('error', msg)
     } finally {

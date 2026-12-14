@@ -15,7 +15,7 @@ export function unlockRobotAudio(): void {
   }
 }
 
-export type RobotSoundKind = 'greeting' | 'hover' | 'click' | 'attention' | 'processing' | 'success' | 'error'
+export type RobotSoundKind = 'greeting' | 'hover' | 'click' | 'attention' | 'processing' | 'thinking' | 'success' | 'error'
 
 function playTone(freq: number, duration: number, type: OscillatorType, volume: number, delay = 0): void {
   if (!userUnlocked || volume <= 0 || !audioCtx) return
@@ -60,6 +60,10 @@ export function playRobotSound(kind: RobotSoundKind, enabled: boolean, volume: n
       playTone(440, 0.1, 'sine', volume * 0.7, 0)
       playTone(554.37, 0.12, 'sine', volume * 0.7, 0.12)
       break
+    case 'thinking':
+      playTone(493.88, 0.06, 'sine', volume * 0.55, 0)
+      playTone(622.25, 0.07, 'sine', volume * 0.55, 0.09)
+      break
     case 'success':
       playTone(523.25, 0.1, 'triangle', volume, 0)
       playTone(659.25, 0.1, 'triangle', volume, 0.09)
@@ -73,11 +77,12 @@ export function playRobotSound(kind: RobotSoundKind, enabled: boolean, volume: n
   }
 }
 
-export function speakRobotLine(text: string, voiceEnabled: boolean, volume: number): void {
+export function speakRobotLine(text: string, voiceEnabled: boolean, volume: number, lang?: 'en' | 'ar'): void {
   if (!voiceEnabled || !userUnlocked || volume <= 0 || typeof window === 'undefined' || !('speechSynthesis' in window)) return
   try {
     window.speechSynthesis.cancel()
     const utter = new SpeechSynthesisUtterance(text)
+    utter.lang = lang === 'ar' ? 'ar-EG' : 'en-US'
     utter.volume = Math.max(0, Math.min(1, volume))
     utter.rate = 1.06
     utter.pitch = 1.12
