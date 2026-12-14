@@ -89,7 +89,9 @@ export interface PetSettings {
   enableCursorInteraction: boolean
   enableDragDrop: boolean
   inactivityThresholdSec: number // default 7
-  cooldownSec: number            // default 16
+  cooldownSec: number            // attention cooldown, default 45
+  sameMessageCooldownSec: number // default 120
+  aiDecisionCooldownSec: number  // default 20
   attentionIntensity: AttentionIntensity
   focusCompanionMode: boolean
   masterMute: boolean
@@ -102,6 +104,7 @@ export interface PetSettings {
 }
 
 export interface PetDecision {
+  eventId?: string
   decision: 'act' | 'stay_silent'
   gesture: PetGesture
   movement: PetMovement

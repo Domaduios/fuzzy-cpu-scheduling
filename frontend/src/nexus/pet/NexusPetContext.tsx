@@ -2,13 +2,18 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useRobot } from '../../context/RobotContext'
 import { nexusStore } from '../context'
 import { resolveLang } from '../localBrain'
-import { playPetSound, speakPetLine, stopPetSpeech, unlockPetAudio } from './NexusAudioController'
+import { playPetSound, startPetSpeech, stopPetSpeech, unlockPetAudio } from './NexusAudioController'
 import {
+  canSpeakMessage,
   createInactivityState,
-  localPetDecision,
+  markMessageSpoken,
+  markUserActivity,
+  recordDiagnostic,
   requestPetDecision,
   shouldTriggerInactivityAttention,
+  tryAcceptEvent,
   updatePointerTracker,
+  type DiagnosticEntry,
 } from './NexusBehaviorBrain'
 import { getGestureSpec, pickRandomGesture } from './NexusGestureRegistry'
 import { NexusMovementEngine, PET_DIMENSIONS } from './NexusMovementEngine'
@@ -35,6 +40,7 @@ interface NexusPetCtxValue {
   handlePetClick: () => void
   handlePetHover: () => void
   lastPetDecision: PetDecision | null
+  getDiagnostics: () => DiagnosticEntry[]
 }
 
 const DEFAULT_POSE: PetPose = {
@@ -65,6 +71,7 @@ const NexusPetCtx = createContext<NexusPetCtxValue>({
   handlePetClick: () => {},
   handlePetHover: () => {},
   lastPetDecision: null,
+  getDiagnostics: () => [],
 })
 
 export const useNexusPet = () => useContext(NexusPetCtx)
@@ -110,16 +117,33 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const showBubble = useCallback((text: string, source: 'ai' | 'local', ms = 8500) => {
+  const showBubble = useCallback((eventId: string, text: string, source: 'ai' | 'local', ms = 8500) => {
     if (!text) return
+    const p = petRef.current
+    if (!canSpeakMessage(trackerRef.current, text, p)) return
+    markMessageSpoken(trackerRef.current, text)
     setPetBubble({ text, source })
     if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current)
     bubbleTimerRef.current = window.setTimeout(() => setPetBubble(null), ms)
-    const p = petRef.current
     const s = settingsRef.current
     if (!p.masterMute && s.enabled && s.voiceEnabled) {
       const { lang } = resolveLang(s.language, text)
-      speakPetLine(text, s.voiceEnabled, p.masterMute, s.volume, lang)
+      const res = startPetSpeech({
+        eventId,
+        text,
+        enabled: s.voiceEnabled,
+        masterMute: p.masterMute,
+        volume: s.volume,
+        lang,
+        onState: (st, detail) => {
+          if (st === 'speaking') recordDiagnostic(trackerRef.current, 'speech_started', detail ?? eventId)
+          else if (st === 'completed') recordDiagnostic(trackerRef.current, 'speech_completed', detail ?? eventId)
+          else if (detail === 'speech_replay_prevented') recordDiagnostic(trackerRef.current, 'speech_replay_prevented', eventId)
+        },
+      })
+      if (!res.started && res.reason === 'duplicate_event_id') {
+        recordDiagnostic(trackerRef.current, 'speech_replay_prevented', eventId)
+      }
     }
   }, [])
 
@@ -131,13 +155,21 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
   const applyDecision = useCallback(
     (d: PetDecision) => {
       setLastPetDecision(d)
-      if (d.decision !== 'act') return
+      if (d.decision !== 'act') {
+        recordDiagnostic(trackerRef.current, 'ai_rejected', d.reason || 'stay_silent')
+        return
+      }
+      const evId = d.eventId ?? `evt_${Date.now()}`
+      if (!tryAcceptEvent(trackerRef.current, evId)) return
+      recordDiagnostic(trackerRef.current, 'ai_accepted', `${evId}:${d.gesture}`)
+
       const eng = engineRef.current
       if (!eng) return
       const p = petRef.current
       let g = d.gesture
       if (!p.enableDancing && (g === 'dance' || g === 'breakdance')) g = 'wave'
       if (!p.enablePlayfulGestures && getGestureSpec(g).isPlayful) g = 'walk'
+      recordDiagnostic(trackerRef.current, 'gesture_started', g)
       eng.setAction(
         g,
         p.autonomousMovement ? d.movement : 'stay',
@@ -150,7 +182,7 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
       playSound(d.sound !== 'none' ? d.sound : getGestureSpec(g).sound)
       if (d.speak && d.message) {
         nexusStore.rememberAssistant(d.message)
-        showBubble(d.message, d.source, 9000)
+        showBubble(evId, d.message, d.source, 9000)
       }
     },
     [playSound, showBubble],
@@ -168,6 +200,7 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
       const p = petRef.current
       const eng = engineRef.current
       if (!eng) return
+      recordDiagnostic(trackerRef.current, 'gesture_started', gesture)
       eng.setAction(
         gesture,
         movement,
@@ -180,7 +213,7 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
       playSound(sound ?? spec.sound)
       if (message) {
         nexusStore.rememberAssistant(message)
-        showBubble(message, 'local', 7500)
+        showBubble(`manual_${Date.now()}`, message, 'local', 7500)
       }
     },
     [playSound, showBubble],
@@ -270,26 +303,37 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
       const el = e.target as HTMLElement | null
       if (!el || !['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return
       nexusStore.markTyping()
+      markUserActivity(trackerRef.current)
       const rect = el.getBoundingClientRect()
       eng.evadeRect(rect, petRef.current.petSize)
     }
 
+    const onUserActivity = () => {
+      markUserActivity(trackerRef.current)
+    }
+
     window.addEventListener('resize', onResize)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('pointerdown', onUserActivity, { passive: true })
+    window.addEventListener('keydown', onUserActivity, { passive: true })
     window.addEventListener('focusin', onFocusIn)
     return () => {
       cancelAnimationFrame(raf)
+      stopPetSpeech()
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerdown', onUserActivity)
+      window.removeEventListener('keydown', onUserActivity)
       window.removeEventListener('focusin', onFocusIn)
     }
   }, [playSound])
 
-  // Behavior brain loop: 7-second inactivity check, autonomous roaming, and real result/error reactions
+  // Behavior brain loop: 7-second inactivity session check, autonomous roaming, and real result/error reactions
   useEffect(() => {
     let busy = false
+    let cancelled = false
     const id = window.setInterval(async () => {
-      if (busy || thinkingRef.current) return
+      if (cancelled || busy || thinkingRef.current) return
       const p = petRef.current
       const s = settingsRef.current
       if (!s.enabled || p.sleeping || p.paused) return
@@ -299,12 +343,14 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
       const latest = snap.results[snap.results.length - 1]
       if (latest && latest.id > lastResultSeqRef.current) {
         lastResultSeqRef.current = latest.id
+        const eventId = `result_${latest.id}`
         busy = true
         const d = await requestPetDecision(
+          eventId,
           [{ type: 'result', facts: { algo: latest.algo, avgWait: latest.avgWait, baselines: latest.baselines } }],
-          snap, s, p, aiModeRef.current, statusRef.current,
+          snap, s, p, aiModeRef.current, statusRef.current, trackerRef.current,
         )
-        applyDecision(d)
+        if (!cancelled) applyDecision(d)
         busy = false
         return
       }
@@ -312,17 +358,19 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
       // 2. React to new error
       if (snap.errors.length > lastErrorCountRef.current) {
         lastErrorCountRef.current = snap.errors.length
+        const eventId = `error_${snap.errors.length}`
         busy = true
         const d = await requestPetDecision(
+          eventId,
           [{ type: 'errors', facts: { count: snap.errors.length } }],
-          snap, s, p, aiModeRef.current, statusRef.current,
+          snap, s, p, aiModeRef.current, statusRef.current, trackerRef.current,
         )
-        applyDecision(d)
+        if (!cancelled) applyDecision(d)
         busy = false
         return
       }
 
-      // 3. 7-second pointer inactivity attention check
+      // 3. 7-second pointer inactivity attention check (once per inactivity session)
       const modalOpen = Boolean(document.querySelector('[role="dialog"], .modal-backdrop'))
       const activeEl = document.activeElement?.tagName ?? ''
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl)
@@ -332,18 +380,21 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
         chatOpen: chatOpenRef.current,
       })
       if (inact.trigger) {
+        trackerRef.current.sessionHandled = true
         trackerRef.current.lastAttentionAt = Date.now()
+        recordDiagnostic(trackerRef.current, 'inactivity_created', inact.eventId)
         busy = true
         const d = await requestPetDecision(
+          inact.eventId,
           [{ type: 'idle', facts: { pointerIdleSec: Math.round(inact.pointerIdleSec), page: snap.page } }],
-          snap, s, p, aiModeRef.current, statusRef.current,
+          snap, s, p, aiModeRef.current, statusRef.current, trackerRef.current,
         )
-        applyDecision(d)
+        if (!cancelled) applyDecision(d)
         busy = false
         return
       }
 
-      // 4. Periodic autonomous Shimeji roaming / playful action
+      // 4. Periodic autonomous Shimeji roaming / playful action (silent movement, never repeats speech)
       const now = Date.now()
       const roamMs = Math.max(5, p.roamFrequencySec) * 1000
       if (p.autonomousMovement && !typing && !modalOpen && !snap.running && now - trackerRef.current.lastRoamAt >= roamMs) {
@@ -360,7 +411,10 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
         }
       }
     }, 1000)
-    return () => window.clearInterval(id)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
   }, [applyDecision, triggerPetAction])
 
   const startDrag = useCallback((clientX: number, clientY: number) => {
@@ -404,6 +458,8 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const getDiagnostics = useCallback(() => [...trackerRef.current.diagnostics], [])
+
   return (
     <NexusPetCtx.Provider
       value={{
@@ -420,6 +476,7 @@ export function NexusPetProvider({ children }: { children: ReactNode }) {
         handlePetClick,
         handlePetHover,
         lastPetDecision,
+        getDiagnostics,
       }}
     >
       {children}

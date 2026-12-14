@@ -1,4 +1,5 @@
-// NexusBehaviorBrain: priority state machine, 7-second pointer inactivity detection, and Gemini/Local decision engine.
+// NexusBehaviorBrain: priority state machine, 7-second pointer inactivity session tracking,
+// event-ID deduplication, cooldowns, runtime diagnostics, and Gemini/Local decision engine.
 import { resolveLang } from '../localBrain.ts'
 import type { AIMode, NexusSettings, ServerStatus, Signal, Snapshot } from '../types.ts'
 import { pickRandomGesture } from './NexusGestureRegistry.ts'
@@ -25,21 +26,68 @@ const ALLOWED_SOUNDS = new Set<PetSound>([
   'attention', 'greeting', 'success', 'dance', 'jump', 'walk', 'none',
 ])
 
+export type DiagnosticKind =
+  | 'inactivity_created'
+  | 'ai_requested'
+  | 'ai_accepted'
+  | 'ai_rejected'
+  | 'gesture_started'
+  | 'gesture_completed'
+  | 'speech_started'
+  | 'speech_completed'
+  | 'duplicate_rejected'
+  | 'cooldown_active'
+  | 'speech_replay_prevented'
+
+export interface DiagnosticEntry {
+  ts: number
+  kind: DiagnosticKind
+  detail: string
+}
+
 export interface InactivityState {
+  sessionId: number
+  sessionHandled: boolean
   lastPointerX: number
   lastPointerY: number
   pointerIdleSince: number
   lastAttentionAt: number
+  lastAiDecisionAt: number
   lastRoamAt: number
+  handledEventIds: string[]
+  recentMessageTimes: Record<string, number>
+  diagnostics: DiagnosticEntry[]
 }
+
+const MAX_EVENT_HISTORY = 50
+const MAX_DIAGNOSTICS = 60
 
 export function createInactivityState(now = Date.now()): InactivityState {
   return {
+    sessionId: 1,
+    sessionHandled: false,
     lastPointerX: -1,
     lastPointerY: -1,
     pointerIdleSince: now,
     lastAttentionAt: 0,
+    lastAiDecisionAt: 0,
     lastRoamAt: now,
+    handledEventIds: [],
+    recentMessageTimes: {},
+    diagnostics: [],
+  }
+}
+
+export function recordDiagnostic(st: InactivityState, kind: DiagnosticKind, detail: string, now = Date.now()): void {
+  st.diagnostics.push({ ts: now, kind, detail: detail.slice(0, 100) })
+  if (st.diagnostics.length > MAX_DIAGNOSTICS) st.diagnostics.shift()
+}
+
+export function markUserActivity(st: InactivityState, now = Date.now()): void {
+  st.pointerIdleSince = now
+  if (st.sessionHandled) {
+    st.sessionId += 1
+    st.sessionHandled = false
   }
 }
 
@@ -48,8 +96,38 @@ export function updatePointerTracker(st: InactivityState, x: number, y: number, 
   if (moved) {
     st.lastPointerX = x
     st.lastPointerY = y
-    st.pointerIdleSince = now
+    markUserActivity(st, now)
   }
+}
+
+export function tryAcceptEvent(st: InactivityState, eventId: string, now = Date.now()): boolean {
+  if (st.handledEventIds.includes(eventId)) {
+    recordDiagnostic(st, 'duplicate_rejected', eventId, now)
+    return false
+  }
+  st.handledEventIds.push(eventId)
+  if (st.handledEventIds.length > MAX_EVENT_HISTORY) st.handledEventIds.shift()
+  return true
+}
+
+export function canSpeakMessage(st: InactivityState, msg: string, pet: PetSettings, now = Date.now()): boolean {
+  const key = msg.trim().toLowerCase()
+  if (!key) return false
+  const prev = st.recentMessageTimes[key]
+  const sameMsgMs = Math.max(10, pet.sameMessageCooldownSec || 120) * 1000
+  if (prev !== undefined && now - prev < sameMsgMs) {
+    recordDiagnostic(st, 'cooldown_active', `same_msg:${key.slice(0, 32)}`, now)
+    return false
+  }
+  return true
+}
+
+export function markMessageSpoken(st: InactivityState, msg: string, now = Date.now()): void {
+  const key = msg.trim().toLowerCase()
+  if (!key) return
+  st.recentMessageTimes[key] = now
+  const keys = Object.keys(st.recentMessageTimes)
+  if (keys.length > 30) delete st.recentMessageTimes[keys[0]]
 }
 
 export function shouldTriggerInactivityAttention(
@@ -58,24 +136,30 @@ export function shouldTriggerInactivityAttention(
   settings: NexusSettings,
   pet: PetSettings,
   opts: { now?: number; typing?: boolean; modalOpen?: boolean; chatOpen?: boolean },
-): { trigger: boolean; pointerIdleSec: number; reason: string } {
+): { trigger: boolean; eventId: string; pointerIdleSec: number; reason: string } {
   const now = opts.now ?? Date.now()
   const pointerIdleSec = (now - st.pointerIdleSince) / 1000
+  const eventId = `inactivity_s${st.sessionId}`
+
   if (!settings.enabled || !settings.proactiveEnabled || pet.sleeping || pet.paused) {
-    return { trigger: false, pointerIdleSec, reason: 'disabled_or_sleeping' }
+    return { trigger: false, eventId, pointerIdleSec, reason: 'disabled_or_sleeping' }
   }
   if (snap.running || opts.typing || opts.modalOpen || opts.chatOpen) {
-    return { trigger: false, pointerIdleSec, reason: 'user_or_algo_busy' }
+    return { trigger: false, eventId, pointerIdleSec, reason: 'user_or_algo_busy' }
+  }
+  if (st.sessionHandled) {
+    return { trigger: false, eventId, pointerIdleSec, reason: 'session_already_handled' }
   }
   const threshold = Math.max(3, pet.inactivityThresholdSec || 7)
   if (pointerIdleSec < threshold || snap.idleSec < threshold) {
-    return { trigger: false, pointerIdleSec, reason: 'below_threshold' }
+    return { trigger: false, eventId, pointerIdleSec, reason: 'below_threshold' }
   }
-  const cooldownMs = Math.max(8, pet.cooldownSec || 16) * 1000
-  if (now - st.lastAttentionAt < cooldownMs) {
-    return { trigger: false, pointerIdleSec, reason: 'cooldown' }
+  const cooldownMs = Math.max(15, pet.cooldownSec || 45) * 1000
+  if (st.lastAttentionAt > 0 && now - st.lastAttentionAt < cooldownMs) {
+    recordDiagnostic(st, 'cooldown_active', `attention_cooldown:${Math.round((cooldownMs - (now - st.lastAttentionAt)) / 1000)}s`, now)
+    return { trigger: false, eventId, pointerIdleSec, reason: 'cooldown' }
   }
-  return { trigger: true, pointerIdleSec, reason: 'inactivity_7s' }
+  return { trigger: true, eventId, pointerIdleSec, reason: 'inactivity_7s' }
 }
 
 const LOCAL_ATTENTION_EN = [
@@ -96,6 +180,7 @@ export function localPetDecision(
   settings: NexusSettings,
   pet: PetSettings,
   recentMessages: string[],
+  eventId?: string,
 ): PetDecision {
   const li = resolveLang(settings.language, '', typeof navigator !== 'undefined' ? navigator.language : '')
   if (kind === 'result' && snap.results.length > 0) {
@@ -104,6 +189,7 @@ export function localPetDecision(
       ? `عاش! ${r.algo.toUpperCase()} وصل لـ Avg Wait = ${r.avgWait.toFixed(2)}!`
       : `Nice! ${r.algo.toUpperCase()} finished with Avg Wait = ${r.avgWait.toFixed(2)}!`
     return {
+      eventId,
       decision: 'act',
       gesture: pet.enableDancing ? 'celebrate' : 'happy_bounce',
       movement: 'stay',
@@ -119,6 +205,7 @@ export function localPetDecision(
   if (kind === 'error') {
     const msg = li.lang === 'ar' ? 'أوبس! في خطأ في المدخلات، تحب أساعدك؟' : 'Oops! That run hit an error. Want me to help check the params?'
     return {
+      eventId,
       decision: 'act',
       gesture: 'facepalm',
       movement: 'stay',
@@ -136,6 +223,7 @@ export function localPetDecision(
     const msg = pool.find((m) => !recentMessages.includes(m)) ?? pool[0]
     const gesture: PetGesture = pet.enableDancing ? 'dance' : 'wave'
     return {
+      eventId,
       decision: 'act',
       gesture,
       movement: pet.focusCompanionMode ? 'center' : 'approach_cursor',
@@ -151,6 +239,7 @@ export function localPetDecision(
   const gesture = pickRandomGesture(pet.enableDancing, pet.enablePlayfulGestures)
   const movement: PetMovement = gesture === 'sit' || gesture === 'stretch' || gesture === 'sleep' ? 'stay' : gesture === 'peekaboo' ? 'edge_peek' : 'roam'
   return {
+    eventId,
     decision: 'act',
     gesture,
     movement,
@@ -164,7 +253,7 @@ export function localPetDecision(
   }
 }
 
-export function validatePetDecision(raw: Record<string, unknown>): PetDecision {
+export function validatePetDecision(raw: Record<string, unknown>, eventId?: string): PetDecision {
   const decision = raw.decision === 'act' ? 'act' : 'stay_silent'
   const gesture = ALLOWED_GESTURES.has(raw.gesture as PetGesture) ? (raw.gesture as PetGesture) : 'idle'
   const movement = ALLOWED_MOVEMENTS.has(raw.movement as PetMovement) ? (raw.movement as PetMovement) : 'stay'
@@ -174,6 +263,7 @@ export function validatePetDecision(raw: Record<string, unknown>): PetDecision {
   const speak = decision === 'act' && Boolean(raw.speak) && message.length > 0
   const dur = Number(raw.duration_ms ?? 2500)
   return {
+    eventId,
     decision,
     gesture,
     movement,
@@ -188,21 +278,48 @@ export function validatePetDecision(raw: Record<string, unknown>): PetDecision {
 }
 
 export async function requestPetDecision(
+  eventId: string,
   signals: Signal[],
   snap: Snapshot,
   settings: NexusSettings,
   pet: PetSettings,
   mode: AIMode,
   _status: ServerStatus,
+  tracker?: InactivityState,
   apiBase?: string,
 ): Promise<PetDecision> {
+  const now = Date.now()
+  const kind = signals.some((s) => s.type === 'result')
+    ? 'result'
+    : signals.some((s) => s.type === 'errors')
+    ? 'error'
+    : 'inactivity'
+
   if (mode !== 'real') {
-    const kind = signals.some((s) => s.type === 'result')
-      ? 'result'
-      : signals.some((s) => s.type === 'errors')
-      ? 'error'
-      : 'inactivity'
-    return localPetDecision(kind, snap, settings, pet, snap.recentAssistantMessages)
+    return localPetDecision(kind, snap, settings, pet, snap.recentAssistantMessages, eventId)
+  }
+
+  const aiCdMs = Math.max(5, pet.aiDecisionCooldownSec || 20) * 1000
+  if (tracker && tracker.lastAiDecisionAt > 0 && now - tracker.lastAiDecisionAt < aiCdMs) {
+    recordDiagnostic(tracker, 'cooldown_active', `ai_decision_cooldown:${eventId}`, now)
+    return {
+      eventId,
+      decision: 'stay_silent',
+      gesture: 'idle',
+      movement: 'stay',
+      emotion: 'curious',
+      message: '',
+      speak: false,
+      sound: 'none',
+      durationMs: 1000,
+      reason: 'ai_decision_cooldown',
+      source: 'ai',
+    }
+  }
+
+  if (tracker) {
+    tracker.lastAiDecisionAt = now
+    recordDiagnostic(tracker, 'ai_requested', eventId, now)
   }
 
   const base = (apiBase ?? (typeof import.meta !== 'undefined' ? (import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL : undefined) ?? 'http://127.0.0.1:8000/api').replace(/\/$/, '')
@@ -226,8 +343,8 @@ export async function requestPetDecision(
     clearTimeout(t)
     if (!r.ok) throw new Error(`http_${r.status}`)
     const data = (await r.json()) as Record<string, unknown>
-    return validatePetDecision(data)
+    return validatePetDecision(data, eventId)
   } catch {
-    return localPetDecision('inactivity', snap, settings, pet, snap.recentAssistantMessages)
+    return localPetDecision(kind, snap, settings, pet, snap.recentAssistantMessages, eventId)
   }
 }

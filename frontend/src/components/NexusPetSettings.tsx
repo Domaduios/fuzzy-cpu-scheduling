@@ -133,7 +133,7 @@ export default function NexusPetSettings() {
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}>
           <span>Attention Cooldown</span><strong className="mono">{petSettings.cooldownSec}s</strong>
         </div>
-        <input type="range" min={8} max={60} step={2} value={petSettings.cooldownSec} onChange={(e) => updatePetSettings({ cooldownSec: Number(e.target.value) })} />
+        <input type="range" min={15} max={180} step={5} value={petSettings.cooldownSec} onChange={(e) => updatePetSettings({ cooldownSec: Number(e.target.value) })} />
       </div>
       <div className="nexus-setting">
         <span>Attention Intensity</span>

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { askNexusBrain, computeAIMode, fetchServerStatus, runProactiveCheck } from '../nexus/brain'
+import { askNexusBrain, computeAIMode, fetchServerStatus } from '../nexus/brain'
 import { nexusStore } from '../nexus/context'
 import { resolveLang } from '../nexus/localBrain'
 import {
@@ -11,7 +11,7 @@ import {
   saveConversation,
   saveSettings,
 } from '../nexus/memory'
-import { createEngineState, evaluateSignals } from '../nexus/proactive'
+import { createEngineState } from '../nexus/proactive'
 import type { AIMode, ChatMsg, Decision, NexusMood, NexusSettings, ServerStatus } from '../nexus/types'
 import { playRobotSound, speakRobotLine, stopRobotSpeech, unlockRobotAudio, type RobotSoundKind } from '../utils/robotAudio'
 
@@ -233,63 +233,9 @@ export function RobotProvider({ children }: { children: ReactNode }) {
     speakIfEnabled(reply.text, s)
   }, [messages, setTransientMood, speakIfEnabled])
 
-  // Proactive behavioral signal evaluation loop (every 5s)
-  useEffect(() => {
-    if (!settings.enabled || !settings.proactiveEnabled) return
-    let cancelled = false
-
-    const tick = async () => {
-      if (cancelled || thinkingRef.current) return
-      const s = settingsRef.current
-      const st = statusRef.current
-      const snap = nexusStore.snapshot()
-      const modalOpen = Boolean(document.querySelector('[role="dialog"], .modal-backdrop'))
-      const ev = evaluateSignals(snap, s, engineRef.current, {
-        modalOpen,
-        chatOpen: chatOpenRef.current,
-      })
-
-      if (!ev.shouldCheck || ev.signals.length === 0) {
-        setLastDecision({ ts: Date.now(), signals: ev.signals.map((x) => x.type), outcome: 'blocked', reason: ev.reason })
-        return
-      }
-
-      const reply = await runProactiveCheck(ev.signals, snap, s, st, engineRef.current)
-      if (cancelled) return
-
-      if (!reply.speak || !reply.text) {
-        setLastDecision({
-          ts: Date.now(),
-          signals: ev.signals.map((x) => x.type),
-          outcome: 'silent',
-          reason: 'Model/engine chose silence',
-          source: reply.source,
-        })
-        return
-      }
-
-      nexusStore.rememberAssistant(reply.text)
-      showBubble(reply.text, reply.source, 9500)
-      setTransientMood(reply.mood, 4200)
-      playRobotSound('attention', s.enabled && s.soundEnabled, s.volume)
-      speakIfEnabled(reply.text, s)
-      setLastDecision({
-        ts: Date.now(),
-        signals: ev.signals.map((x) => x.type),
-        outcome: 'spoke',
-        reason: ev.signals.map((x) => x.type).join('+'),
-        source: reply.source,
-      })
-    }
-
-    const id = window.setInterval(() => {
-      void tick()
-    }, 5000)
-    return () => {
-      cancelled = true
-      window.clearInterval(id)
-    }
-  }, [settings.enabled, settings.proactiveEnabled, showBubble, setTransientMood, speakIfEnabled])
+  // Proactive behavioral evaluation is coordinated solely by NexusPetContext (single event pipeline).
+  // RobotContext handles chat conversation, server status, settings, and explicit notifyRobot calls.
+  void setLastDecision
 
   const notifyRobot = useCallback(
     (kind: RobotSoundKind, customText?: string) => {

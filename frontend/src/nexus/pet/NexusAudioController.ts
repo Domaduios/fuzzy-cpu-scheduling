@@ -109,22 +109,121 @@ export function playPetSound(kind: PetSound, cfg: AudioConfig): void {
   }
 }
 
-export function speakPetLine(text: string, enabled: boolean, masterMute: boolean, volume: number, lang: 'en' | 'ar'): void {
-  if (!enabled || masterMute || !userUnlocked || volume <= 0 || typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  try {
-    window.speechSynthesis.cancel()
-    const utter = new SpeechSynthesisUtterance(text)
-    utter.lang = lang === 'ar' ? 'ar-EG' : 'en-US'
-    utter.volume = Math.max(0, Math.min(1, volume))
-    utter.rate = 1.06
-    utter.pitch = 1.12
-    window.speechSynthesis.speak(utter)
-  } catch {
-    // Ignore speech synthesis errors
+export type SpeechLifecycleState =
+  | 'idle'
+  | 'queued'
+  | 'speaking'
+  | 'completed'
+  | 'cancelled'
+  | 'interrupted'
+  | 'failed'
+
+export interface SpeechStartOptions {
+  eventId: string
+  text: string
+  enabled: boolean
+  masterMute: boolean
+  volume: number
+  lang: 'en' | 'ar'
+  interrupt?: boolean
+  onState?: (state: SpeechLifecycleState, detail?: string) => void
+}
+
+const completedSpeechIds: string[] = []
+const MAX_SPEECH_HISTORY = 50
+let speechState: SpeechLifecycleState = 'idle'
+let activeSpeechEventId: string | null = null
+
+export function getSpeechLifecycleState(): { state: SpeechLifecycleState; activeEventId: string | null; completedCount: number } {
+  return { state: speechState, activeEventId: activeSpeechEventId, completedCount: completedSpeechIds.length }
+}
+
+export function resetSpeechLifecycleForTests(): void {
+  completedSpeechIds.length = 0
+  speechState = 'idle'
+  activeSpeechEventId = null
+}
+
+function markSpeechCompleted(eventId: string, finalState: SpeechLifecycleState): void {
+  speechState = finalState
+  if (activeSpeechEventId === eventId) activeSpeechEventId = null
+  if (!completedSpeechIds.includes(eventId)) {
+    completedSpeechIds.push(eventId)
+    if (completedSpeechIds.length > MAX_SPEECH_HISTORY) completedSpeechIds.shift()
   }
 }
 
+export function startPetSpeech(opts: SpeechStartOptions): { started: boolean; reason: string } {
+  if (!opts.enabled || opts.masterMute || opts.volume <= 0 || !opts.text.trim()) {
+    return { started: false, reason: 'muted_or_disabled' }
+  }
+  if (completedSpeechIds.includes(opts.eventId) || activeSpeechEventId === opts.eventId) {
+    opts.onState?.(speechState, 'speech_replay_prevented')
+    return { started: false, reason: 'duplicate_event_id' }
+  }
+  if (speechState === 'speaking' && !opts.interrupt) {
+    return { started: false, reason: 'already_speaking' }
+  }
+  if (!userUnlocked || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    // Still mark eventId handled so a later re-render cannot replay it retroactively.
+    markSpeechCompleted(opts.eventId, 'cancelled')
+    return { started: false, reason: 'speech_unavailable_or_locked' }
+  }
+
+  try {
+    if (opts.interrupt && speechState === 'speaking') {
+      if (activeSpeechEventId) markSpeechCompleted(activeSpeechEventId, 'interrupted')
+      window.speechSynthesis.cancel()
+    }
+    speechState = 'queued'
+    activeSpeechEventId = opts.eventId
+    opts.onState?.('queued', opts.eventId)
+
+    const utter = new SpeechSynthesisUtterance(opts.text)
+    utter.lang = opts.lang === 'ar' ? 'ar-EG' : 'en-US'
+    utter.volume = Math.max(0, Math.min(1, opts.volume))
+    utter.rate = 1.06
+    utter.pitch = 1.12
+    utter.onstart = () => {
+      if (activeSpeechEventId === opts.eventId) {
+        speechState = 'speaking'
+        opts.onState?.('speaking', opts.eventId)
+      }
+    }
+    utter.onend = () => {
+      markSpeechCompleted(opts.eventId, 'completed')
+      opts.onState?.('completed', opts.eventId)
+    }
+    utter.onerror = () => {
+      markSpeechCompleted(opts.eventId, 'failed')
+      opts.onState?.('failed', opts.eventId)
+    }
+    window.speechSynthesis.speak(utter)
+    return { started: true, reason: 'queued' }
+  } catch {
+    markSpeechCompleted(opts.eventId, 'failed')
+    opts.onState?.('failed', opts.eventId)
+    return { started: false, reason: 'exception' }
+  }
+}
+
+export function speakPetLine(text: string, enabled: boolean, masterMute: boolean, volume: number, lang: 'en' | 'ar'): void {
+  void startPetSpeech({
+    eventId: `ad_hoc_${Date.now()}_${text.slice(0, 24)}`,
+    text,
+    enabled,
+    masterMute,
+    volume,
+    lang,
+  })
+}
+
 export function stopPetSpeech(): void {
+  if (activeSpeechEventId) {
+    markSpeechCompleted(activeSpeechEventId, 'cancelled')
+  } else if (speechState === 'queued' || speechState === 'speaking') {
+    speechState = 'cancelled'
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel()
