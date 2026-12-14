@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     # NEXUS-7 AI provider (server-side only; all optional). See README "NEXUS-7 AI".
     nexus_ai_provider: str = "gemini"            # gemini | openai_compatible
     gemini_api_key: str = ""
-    nexus_gemini_model: str = "gemini-2.0-flash"
+    nexus_gemini_model: str = "gemini-3.5-flash-lite"
     nexus_openai_base_url: str = ""
     nexus_openai_api_key: str = ""
     nexus_openai_model: str = ""

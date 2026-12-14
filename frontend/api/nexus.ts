@@ -36,7 +36,7 @@ function providerInfo() {
   if (provider === 'openai_compatible') {
     return { provider, model: env.NEXUS_OPENAI_MODEL || '', configured: Boolean(env.NEXUS_OPENAI_BASE_URL && env.NEXUS_OPENAI_API_KEY) }
   }
-  return { provider: 'gemini', model: env.NEXUS_GEMINI_MODEL || 'gemini-2.0-flash', configured: Boolean(env.GEMINI_API_KEY) }
+  return { provider: 'gemini', model: env.NEXUS_GEMINI_MODEL || 'gemini-3.5-flash-lite', configured: Boolean(env.GEMINI_API_KEY) }
 }
 
 async function callProvider(system: string, messages: { role: string; content: string }[], jsonMode: boolean): Promise<string> {
