@@ -4,17 +4,18 @@ import {
   Brain,
   HelpCircle,
   MessageSquare,
-  RefreshCw,
+  Moon,
   Send,
   Settings,
   Sparkles,
-  Trash2,
+  Sun,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
 import { useRobot } from '../context/RobotContext'
-import AIRobot from './AIRobot'
+import { useNexusPet } from '../nexus/pet/NexusPetContext'
+import NexusPetSettings from './NexusPetSettings'
 
 interface QA {
   q: string
@@ -180,8 +181,6 @@ export default function NexusAssistant() {
   const {
     settings,
     updateSettings,
-    bubbleText,
-    bubbleSource,
     clearBubble,
     notifyRobot,
     messages,
@@ -192,10 +191,8 @@ export default function NexusAssistant() {
     serverStatus,
     aiMode,
     sendMessage,
-    clearChat,
-    resetMemory,
-    refreshStatus,
   } = useRobot()
+  const { petSettings, updatePetSettings } = useNexusPet()
 
   const [tab, setTab] = useState<'chat' | 'guide' | 'settings'>('chat')
   const [activeQ, setActiveQ] = useState<number>(0)
@@ -240,22 +237,6 @@ export default function NexusAssistant() {
 
   return (
     <div className="nexus-dock">
-      {bubbleText && !chatOpen && (
-        <div className="nexus-bubble" role="status" aria-live="polite">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span>{bubbleText}</span>
-            {bubbleSource && (
-              <span className={`nexus-src-tag ${bubbleSource === 'ai' ? 'ai' : 'local'}`}>
-                {bubbleSource === 'ai' ? 'Real AI' : 'Local Assistant'}
-              </span>
-            )}
-          </div>
-          <button type="button" className="nexus-bubble-x" onClick={clearBubble} aria-label="Dismiss message">
-            <X size={13} />
-          </button>
-        </div>
-      )}
-
       {chatOpen && (
         <div className="nexus-panel" role="dialog" aria-label="NEXUS-7 AI Companion">
           <div className="nexus-panel-head">
@@ -411,166 +392,48 @@ export default function NexusAssistant() {
               </div>
             </div>
           ) : (
-            <div className="nexus-panel-body nexus-settings-scroll">
-              <div className="nexus-status-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span className="muted small">Active Mode</span>
-                  <span className={`nexus-mode-badge ${modeMeta.cls}`}>{modeMeta.text}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                  <span className="muted small">
-                    Server Provider:{' '}
-                    <strong>
-                      {serverStatus.configured
-                        ? `${serverStatus.provider} (${serverStatus.model ?? 'default'})`
-                        : serverStatus.reachable
-                        ? 'Not configured on server'
-                        : 'Backend unreachable'}
-                    </strong>
-                  </span>
-                  <button type="button" className="btn sm" onClick={() => void refreshStatus()} title="Refresh server AI status">
-                    <RefreshCw size={12} /> Check
-                  </button>
-                </div>
-              </div>
-
-              <label className="nexus-setting">
-                <div>
-                  <span>Real AI Mode (Server LLM Opt-In)</span>
-                  <small className="muted" style={{ display: 'block', fontSize: '0.73rem' }}>
-                    Sends your question + current page parameters to the backend AI endpoint when configured.
-                  </small>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.aiEnabled}
-                  onChange={(e) => updateSettings({ aiEnabled: e.target.checked })}
-                />
-              </label>
-
-              <label className="nexus-setting">
-                <span>Proactive Companion Alerts</span>
-                <input
-                  type="checkbox"
-                  checked={settings.proactiveEnabled}
-                  onChange={(e) => updateSettings({ proactiveEnabled: e.target.checked })}
-                />
-              </label>
-
-              <div className="nexus-setting-col">
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span>Playfulness &amp; Personality</span>
-                  <strong className="mono">{settings.playfulness}%</strong>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={settings.playfulness}
-                  onChange={(e) => updateSettings({ playfulness: Number(e.target.value) })}
-                />
-              </div>
-
-              <label className="nexus-setting">
-                <span>Synthesized Sound Effects</span>
-                <input
-                  type="checkbox"
-                  checked={settings.soundEnabled}
-                  onChange={(e) => updateSettings({ soundEnabled: e.target.checked })}
-                />
-              </label>
-
-              <label className="nexus-setting">
-                <span>Spoken Voice (Browser Speech)</span>
-                <input
-                  type="checkbox"
-                  checked={settings.voiceEnabled}
-                  onChange={(e) => updateSettings({ voiceEnabled: e.target.checked })}
-                />
-              </label>
-
-              <div className="nexus-setting-col">
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
-                  <span>Master Volume</span>
-                  <strong className="mono">{Math.round(settings.volume * 100)}%</strong>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={settings.volume}
-                  onChange={(e) => updateSettings({ volume: Number(e.target.value) })}
-                />
-              </div>
-
-              <div className="nexus-setting">
-                <span>Response Language</span>
-                <select
-                  value={settings.language}
-                  onChange={(e) => updateSettings({ language: e.target.value as typeof settings.language })}
-                >
-                  <option value="auto">Auto (Match User)</option>
-                  <option value="en">English</option>
-                  <option value="ar">Arabic (MSA)</option>
-                  <option value="ar-eg">Egyptian Arabic</option>
-                </select>
-              </div>
-
-              <div className="nexus-setting">
-                <span>Explanation Depth</span>
-                <select
-                  value={settings.detail}
-                  onChange={(e) => updateSettings({ detail: e.target.value as typeof settings.detail })}
-                >
-                  <option value="short">Concise</option>
-                  <option value="detailed">Detailed</option>
-                </select>
-              </div>
-
-              <label className="nexus-setting">
-                <span>Remember Chat in Browser</span>
-                <input
-                  type="checkbox"
-                  checked={settings.memoryEnabled}
-                  onChange={(e) => updateSettings({ memoryEnabled: e.target.checked })}
-                />
-              </label>
-
-              <div className="nexus-setting-actions">
-                <button type="button" className="btn sm" onClick={() => notifyRobot('greeting', 'NEXUS-7 audio check ready!')}>
-                  Test Audio
-                </button>
-                <button type="button" className="btn sm" onClick={clearChat}>
-                  <Trash2 size={12} /> Clear Chat
-                </button>
-                <button type="button" className="btn sm" onClick={resetMemory}>
-                  Reset Memory
-                </button>
-                <button type="button" className="btn sm" onClick={() => updateSettings({ enabled: false })}>
-                  Hide Robot
-                </button>
-              </div>
-            </div>
+            <NexusPetSettings />
           )}
         </div>
       )}
 
-      <button
-        type="button"
-        className="nexus-fab"
-        onClick={() => {
-          const next = !chatOpen
-          setChatOpen(next)
-          clearBubble()
-          notifyRobot(next ? 'click' : 'hover')
-        }}
-        title="Open NEXUS-7 AI Companion"
-        aria-label="Toggle NEXUS-7 AI Companion"
-      >
-        <AIRobot compact />
-      </button>
+      <div className="pet-dock-bar" role="toolbar" aria-label="NEXUS-7 Controls">
+        <button
+          type="button"
+          className="pet-dock-btn primary"
+          onClick={() => {
+            setTab('chat')
+            setChatOpen(!chatOpen)
+            clearBubble()
+          }}
+        >
+          <MessageSquare size={14} />
+          <span>AI Chat</span>
+        </button>
+        <button
+          type="button"
+          className="pet-dock-btn"
+          onClick={() => {
+            setTab('settings')
+            setChatOpen(true)
+            clearBubble()
+          }}
+          aria-label="Open NEXUS-7 Settings"
+        >
+          <Settings size={14} />
+          <span>NEXUS-7 Settings</span>
+        </button>
+        <button
+          type="button"
+          className="pet-dock-btn"
+          onClick={() => updatePetSettings({ sleeping: !petSettings.sleeping })}
+          title={petSettings.sleeping ? 'Wake NEXUS-7' : 'Put NEXUS-7 to sleep'}
+          aria-label={petSettings.sleeping ? 'Wake NEXUS-7' : 'Sleep NEXUS-7'}
+        >
+          {petSettings.sleeping ? <Sun size={14} /> : <Moon size={14} />}
+          <span>{petSettings.sleeping ? 'Wake' : 'Sleep'}</span>
+        </button>
+      </div>
     </div>
   )
 }

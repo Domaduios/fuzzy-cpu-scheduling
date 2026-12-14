@@ -25,6 +25,13 @@ router = APIRouter(prefix="/api/nexus")
 log = logging.getLogger("nexus")
 
 MOODS = ["happy", "curious", "confused", "warning", "celebrating", "thinking", "speaking", "waiting"]
+PET_GESTURES = [
+    "dance", "breakdance", "walk", "run", "jump", "double_jump", "wave", "spin",
+    "peek", "stretch", "sleep", "point", "celebrate", "trip", "sit", "facepalm", "shrug", "idle",
+]
+PET_MOVEMENTS = ["roam", "approach_cursor", "dodge_cursor", "random_walk", "center", "edge_peek", "stay"]
+PET_EMOTIONS = ["playful", "curious", "happy", "sleepy", "mischievous", "focused", "excited", "proud"]
+PET_SOUNDS = ["attention", "greeting", "success", "dance", "jump", "walk", "none"]
 _RECENT: deque[float] = deque(maxlen=60)
 RATE_LIMIT_PER_MIN = 40
 MAX_CONTEXT_CHARS = 14000
@@ -52,6 +59,25 @@ Reply with ONLY a JSON object: {"speak": true|false, "message": "<=220 chars, in
 Do not repeat anything listed in context.recentAssistantMessages. Base every claim on context facts.
 """ % ", ".join(MOODS)
 
+PET_DECISION_SUFFIX = """
+MODE=pet_decision. You control an autonomous Shimeji-style AI robot pet (NEXUS-7) roaming inside the website viewport.
+Given `context` (current page, algorithm, mouse inactivity seconds, recent activity, last result, recent gestures) and `signals`,
+choose whether to act or stay_silent.
+Reply with ONLY a JSON object matching this exact schema:
+{
+  "decision": "act" | "stay_silent",
+  "gesture": "<one of: %s>",
+  "movement": "<one of: %s>",
+  "emotion": "<one of: %s>",
+  "message": "<=180 chars in the user's language (empty string if stay_silent or no bubble needed)>",
+  "speak": true | false,
+  "sound": "<one of: %s>",
+  "duration_ms": 2500,
+  "reason": "<short internal reason <=80 chars>"
+}
+Do not repeat recentAssistantMessages. Never invent scheduling/ANN numbers not in context.
+""" % (", ".join(PET_GESTURES), ", ".join(PET_MOVEMENTS), ", ".join(PET_EMOTIONS), ", ".join(PET_SOUNDS))
+
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
@@ -59,7 +85,7 @@ class ChatMessage(BaseModel):
 
 
 class NexusRequest(BaseModel):
-    mode: Literal["chat", "proactive"] = "chat"
+    mode: Literal["chat", "proactive", "pet_decision"] = "chat"
     language: Literal["auto", "en", "ar", "ar-eg"] = "auto"
     detail: Literal["short", "detailed"] = "short"
     playfulness: int = Field(default=60, ge=0, le=100)
@@ -117,6 +143,37 @@ def parse_proactive(text: str) -> dict[str, Any]:
     return {"speak": speak, "text": str(obj.get("message", ""))[:260] if speak else "", "mood": mood}
 
 
+def parse_pet_decision(text: str) -> dict[str, Any]:
+    m = re.search(r"\{.*\}", text, re.S)
+    try:
+        obj = json.loads(m.group(0)) if m else {}
+    except json.JSONDecodeError:
+        obj = {}
+    decision = obj.get("decision") if obj.get("decision") in ("act", "stay_silent") else "stay_silent"
+    gesture = obj.get("gesture") if obj.get("gesture") in PET_GESTURES else "idle"
+    movement = obj.get("movement") if obj.get("movement") in PET_MOVEMENTS else "stay"
+    emotion = obj.get("emotion") if obj.get("emotion") in PET_EMOTIONS else "curious"
+    sound = obj.get("sound") if obj.get("sound") in PET_SOUNDS else "none"
+    message = str(obj.get("message", "")).strip()[:200]
+    speak = decision == "act" and bool(obj.get("speak")) and bool(message)
+    try:
+        dur = max(800, min(8000, int(obj.get("duration_ms", 2500))))
+    except (TypeError, ValueError):
+        dur = 2500
+    reason = str(obj.get("reason", ""))[:100]
+    return {
+        "decision": decision,
+        "gesture": gesture,
+        "movement": movement,
+        "emotion": emotion,
+        "message": message if decision == "act" else "",
+        "speak": speak,
+        "sound": sound if decision == "act" else "none",
+        "duration_ms": dur,
+        "reason": reason,
+    }
+
+
 @router.get("/status")
 def status():
     info = provider_info()
@@ -138,19 +195,22 @@ def chat(req: NexusRequest):
         raise HTTPException(status_code=413, detail="context_too_large")
     _RECENT.append(now)
     proactive = req.mode == "proactive"
-    system = SYSTEM_PROMPT + (PROACTIVE_SUFFIX if proactive else "")
+    pet_mode = req.mode == "pet_decision"
+    system = SYSTEM_PROMPT + (PROACTIVE_SUFFIX if proactive else PET_DECISION_SUFFIX if pet_mode else "")
     header = f"language={req.language} detail={req.detail} playfulness={req.playfulness}\ncontext={ctx}"
-    if proactive:
+    if proactive or pet_mode:
         header += "\nsignals=" + json.dumps(req.signals, ensure_ascii=False, default=str)
     msgs = [{"role": "user", "content": header}, *[m.model_dump() for m in req.messages]]
     if msgs[-1]["role"] == "assistant" or len(msgs) == 1:
-        msgs.append({"role": "user", "content": "Decide now." if proactive else "Hello."})
+        msgs.append({"role": "user", "content": "Decide now." if (proactive or pet_mode) else "Hello."})
     try:
-        text = call_provider(system, msgs, json_mode=proactive)
+        text = call_provider(system, msgs, json_mode=(proactive or pet_mode))
     except (urllib.error.URLError, KeyError, IndexError, ValueError, TimeoutError) as exc:
         log.warning("NEXUS provider call failed: %s", type(exc).__name__)  # never log content or keys
         raise HTTPException(status_code=502, detail="ai_provider_error") from exc
     base = {"ok": True, "provider": info["provider"], "model": info["model"]}
     if proactive:
         return {**base, **parse_proactive(text)}
+    if pet_mode:
+        return {**base, **parse_pet_decision(text)}
     return {**base, "text": text.strip(), "speak": True, "mood": "speaking"}

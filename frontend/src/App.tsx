@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { RobotProvider } from './context/RobotContext'
+import { NexusPetProvider } from './nexus/pet/NexusPetContext'
+import NexusPetOverlay from './components/NexusPetOverlay'
 import { nexusStore } from './nexus/context'
 import Navbar from './components/Navbar'
 import NexusAssistant from './components/NexusAssistant'
@@ -56,6 +58,7 @@ export default function App() {
 
   return (
     <RobotProvider>
+      <NexusPetProvider>
       <div className="app-shell">
       <a className="skip" href="#main">Skip to content</a>
 
@@ -91,6 +94,7 @@ export default function App() {
         </div>
       </main>
 
+      <NexusPetOverlay />
       <NexusAssistant />
 
       <footer className="app-footer">
@@ -100,6 +104,7 @@ export default function App() {
         </div>
       </footer>
       </div>
+      </NexusPetProvider>
     </RobotProvider>
   )
 }

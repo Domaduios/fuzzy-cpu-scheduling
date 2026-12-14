@@ -4,6 +4,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const MOODS = ['happy', 'curious', 'confused', 'warning', 'celebrating', 'thinking', 'speaking', 'waiting']
+const PET_GESTURES = ['dance', 'breakdance', 'walk', 'run', 'jump', 'double_jump', 'wave', 'spin', 'peek', 'stretch', 'sleep', 'point', 'celebrate', 'trip', 'sit', 'facepalm', 'shrug', 'idle']
+const PET_MOVEMENTS = ['roam', 'approach_cursor', 'dodge_cursor', 'random_walk', 'center', 'edge_peek', 'stay']
+const PET_EMOTIONS = ['playful', 'curious', 'happy', 'sleepy', 'mischievous', 'focused', 'excited', 'proud']
+const PET_SOUNDS = ['attention', 'greeting', 'success', 'dance', 'jump', 'walk', 'none']
 const MAX_CONTEXT_CHARS = 14000
 const recent: number[] = []
 
@@ -28,6 +32,23 @@ MODE=proactive. You were not asked anything; behavioural \`signals\` triggered t
 right now. Staying silent is a perfectly good decision when nothing useful or fun can be said, or when the user seems focused.
 Reply with ONLY a JSON object: {"speak": true|false, "message": "<=220 chars, in the right language>", "mood": "<one of: ${MOODS.join(', ')}>"}.
 Do not repeat anything listed in context.recentAssistantMessages. Base every claim on context facts.
+`
+
+const PET_DECISION_SUFFIX = `
+MODE=pet_decision. You control an autonomous Shimeji-style AI robot pet (NEXUS-7) roaming inside the website viewport.
+Reply with ONLY a JSON object:
+{
+  "decision": "act" | "stay_silent",
+  "gesture": "<one of: ${PET_GESTURES.join(', ')}>",
+  "movement": "<one of: ${PET_MOVEMENTS.join(', ')}>",
+  "emotion": "<one of: ${PET_EMOTIONS.join(', ')}>",
+  "message": "<=180 chars in the user's language>",
+  "speak": true | false,
+  "sound": "<one of: ${PET_SOUNDS.join(', ')}>",
+  "duration_ms": 2500,
+  "reason": "<short reason <=80 chars>"
+}
+Do not repeat recentAssistantMessages. Never invent scheduling/ANN numbers not in context.
 `
 
 function providerInfo() {
@@ -82,6 +103,22 @@ function parseProactive(text: string) {
   return { speak, text: speak ? message.slice(0, 260) : '', mood: MOODS.includes(obj.mood) ? obj.mood : 'curious' }
 }
 
+function parsePetDecision(text: string) {
+  const m = text.match(/\{[\s\S]*\}/)
+  let obj: any = {}
+  try { obj = m ? JSON.parse(m[0]) : {} } catch { obj = {} }
+  const decision = obj.decision === 'act' ? 'act' : 'stay_silent'
+  const gesture = PET_GESTURES.includes(obj.gesture) ? obj.gesture : 'idle'
+  const movement = PET_MOVEMENTS.includes(obj.movement) ? obj.movement : 'stay'
+  const emotion = PET_EMOTIONS.includes(obj.emotion) ? obj.emotion : 'curious'
+  const sound = PET_SOUNDS.includes(obj.sound) ? obj.sound : 'none'
+  const message = decision === 'act' ? String(obj.message ?? '').trim().slice(0, 200) : ''
+  const speak = decision === 'act' && Boolean(obj.speak) && message.length > 0
+  const rawDur = Number(obj.duration_ms ?? 2500)
+  const duration_ms = Number.isFinite(rawDur) ? Math.max(800, Math.min(8000, Math.round(rawDur))) : 2500
+  return { decision, gesture, movement, emotion, message, speak, sound: decision === 'act' ? sound : 'none', duration_ms, reason: String(obj.reason ?? '').slice(0, 100) }
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Cache-Control', 'no-store')
   const action = String(req.query?.action ?? '')
@@ -102,6 +139,7 @@ export default async function handler(req: any, res: any) {
   recent.push(now)
 
   const proactive = body.mode === 'proactive'
+  const petMode = body.mode === 'pet_decision'
   const history = (Array.isArray(body.messages) ? body.messages : []).slice(-12)
     .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant'))
     .map((m: any) => ({ role: m.role, content: String(m.content ?? '').slice(0, 2000) }))
@@ -109,13 +147,15 @@ export default async function handler(req: any, res: any) {
   const detail = body.detail === 'detailed' ? 'detailed' : 'short'
   const play = Math.max(0, Math.min(100, Number(body.playfulness ?? 60) || 0))
   let header = `language=${lang} detail=${detail} playfulness=${play}\ncontext=${ctx}`
-  if (proactive) header += `\nsignals=${JSON.stringify((body.signals ?? []).slice(0, 8))}`
+  if (proactive || petMode) header += `\nsignals=${JSON.stringify((body.signals ?? []).slice(0, 8))}`
   const msgs = [{ role: 'user', content: header }, ...history]
-  if (msgs[msgs.length - 1].role === 'assistant' || msgs.length === 1) msgs.push({ role: 'user', content: proactive ? 'Decide now.' : 'Hello.' })
+  if (msgs[msgs.length - 1].role === 'assistant' || msgs.length === 1) msgs.push({ role: 'user', content: (proactive || petMode) ? 'Decide now.' : 'Hello.' })
   try {
-    const text = await callProvider(SYSTEM_PROMPT + (proactive ? PROACTIVE_SUFFIX : ''), msgs, proactive)
+    const suffix = proactive ? PROACTIVE_SUFFIX : petMode ? PET_DECISION_SUFFIX : ''
+    const text = await callProvider(SYSTEM_PROMPT + suffix, msgs, proactive || petMode)
     const base = { ok: true, provider: info.provider, model: info.model }
     if (proactive) return res.status(200).json({ ...base, ...parseProactive(text) })
+    if (petMode) return res.status(200).json({ ...base, ...parsePetDecision(text) })
     return res.status(200).json({ ...base, text: text.trim(), speak: true, mood: 'speaking' })
   } catch {
     return res.status(502).json({ detail: 'ai_provider_error' }) // never log content or keys

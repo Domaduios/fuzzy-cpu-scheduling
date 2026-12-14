@@ -77,3 +77,24 @@ def test_oversized_context_rejected(monkeypatch):
     monkeypatch.setattr(settings, "gemini_api_key", "x")
     r = client.post("/api/nexus/chat", json={"mode": "chat", "context": {"blob": "a" * 15000}})
     assert r.status_code == 413
+
+
+def test_pet_decision_schema_sanitized(monkeypatch):
+    monkeypatch.setattr(settings, "gemini_api_key", "x")
+    monkeypatch.setattr(
+        nexus,
+        "call_provider",
+        lambda *a, **k: '{"decision":"act","gesture":"dance","movement":"roam","emotion":"playful","message":"Let us optimize!","speak":true,"sound":"dance","duration_ms":3000}',
+    )
+    r = client.post("/api/nexus/chat", json={"mode": "pet_decision", "context": {"page": "aco"}, "signals": [{"type": "idle"}]})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["decision"] == "act" and d["gesture"] == "dance" and d["movement"] == "roam" and d["sound"] == "dance"
+
+    monkeypatch.setattr(
+        nexus,
+        "call_provider",
+        lambda *a, **k: '{"decision":"act","gesture":"eval()","movement":"hack","emotion":"evil","sound":"boom","message":"Hi","speak":true,"duration_ms":99999}',
+    )
+    r2 = client.post("/api/nexus/chat", json={"mode": "pet_decision", "context": {}, "signals": []}).json()
+    assert r2["gesture"] == "idle" and r2["movement"] == "stay" and r2["sound"] == "none" and r2["duration_ms"] == 8000
